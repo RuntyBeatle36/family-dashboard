@@ -43,7 +43,9 @@ die() { echo "!! $*" >&2; exit 1; }
 echo "== Family Dashboard: run the app under its own account =="
 echo "Desktop account: $DESKTOP_USER   App account: $APP_USER   App folder: $APP_DIR"
 echo
-sudo -v || die "This needs your password for sudo."
+# `sudo true`, not `sudo -v`: -v asks for a password whenever any of the
+# user's sudo rules needs one, even alongside a passwordless rule (Imager's)
+sudo true || die "This needs your password for sudo."
 
 render() { # system file from the repo, with the app account / folder filled in
   sed -e "s#@APP_USER@#$APP_USER#g" -e "s#@APP_DIR@#$APP_DIR#g" -e "s#@DESKTOP_USER@#$DESKTOP_USER#g" "$1"
