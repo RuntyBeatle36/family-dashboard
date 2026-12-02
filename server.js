@@ -937,6 +937,16 @@ app.post('/api/setup/reset', async (req, res) => {
 // screen — loopback requests — never for other devices on the network.
 // (The owner's own Tailscale devices also arrive via loopback in
 // userspace mode, which is fine: that's the owner.)
+// The password belongs to the desktop login (`user`), not the app's own
+// account (`fdash`, what this server runs as), which can't sign in at all.
+function loginUser() {
+  try {
+    return fs.readFileSync('/etc/family-dashboard/desktop-user', 'utf8').trim() || os.userInfo().username;
+  } catch {
+    return os.userInfo().username;
+  }
+}
+
 app.get('/api/device/password', (req, res) => {
   const ip = req.socket.remoteAddress || '';
   if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(ip)) {
@@ -947,9 +957,9 @@ app.get('/api/device/password', (req, res) => {
     const file = ['/etc/family-dashboard/device-password', path.join(os.homedir(), '.device-password')]
       .find(f => fs.existsSync(f));
     const pw = fs.readFileSync(file, 'utf8').trim();
-    res.json({ user: os.userInfo().username, password: pw || null });
+    res.json({ user: loginUser(), password: pw || null });
   } catch {
-    res.json({ user: os.userInfo().username, password: null });
+    res.json({ user: loginUser(), password: null });
   }
 });
 

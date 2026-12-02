@@ -133,6 +133,13 @@ else
 fi
 mkdir -p "$HOME/.config/openbox"   # so system-update.sh can install the autostart
 
+# Kiosk browser policy: no "Save password?" (e.g. after typing the Wi-Fi
+# password in the setup guide), autofill, translate or sign-in pop-ups
+if ! cmp -s "$REPO_DIR/system/chromium-policy.json" /etc/chromium/policies/managed/family-dashboard.json; then
+  echo "-- Installing the kiosk browser policy --"
+  sudo install -D -m 644 "$REPO_DIR/system/chromium-policy.json" /etc/chromium/policies/managed/family-dashboard.json
+fi
+
 # ── 6. System packages + kiosk autostart ────────────────────────────
 # Reuses the same script the in-app self-update flow runs, so there's one
 # source of truth for "what a correctly-configured Pi looks like." Runs as
