@@ -95,6 +95,44 @@ if [ ! -f "$REPO_DIR/db/dashboard.db" ]; then
   date -u +%FT%TZ > "$REPO_DIR/db/first-run"
 fi
 
+# ── 5b. Kiosk session: tty1 autologin → startx → Openbox → Chromium ──
+# Stock Raspberry Pi OS boots to its own desktop (LightDM + labwc), which
+# never reads ~/.config/openbox/autostart, so the kiosk wouldn't launch.
+# Switch to the console-autologin + startx setup the rest of the scripts
+# expect (scripts/kiosk-display.sh can then move it to Wayland/labwc).
+# Skipped if a session line is already in place (an already-set-up Pi).
+PROFILE_FILE="$HOME/.bash_profile"
+if ! grep -qsE 'startx|family-dashboard wayland kiosk' "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; then
+  echo "-- Setting up the kiosk session (console autologin + Openbox) --"
+  sudo apt-get install -y --no-install-recommends \
+    xserver-xorg xinit openbox x11-xserver-utils chromium alsa-utils
+  if command -v raspi-config >/dev/null 2>&1; then
+    sudo raspi-config nonint do_boot_behaviour B2   # console, auto-login
+  else
+    sudo systemctl set-default multi-user.target
+    sudo mkdir -p /etc/systemd/system/getty@tty1.service.d
+    printf '[Service]\nExecStart=\nExecStart=-/sbin/agetty --autologin %s --noclear %%I $TERM\n' "$(id -un)" |
+      sudo tee /etc/systemd/system/getty@tty1.service.d/autologin.conf >/dev/null
+  fi
+  # bash reads ~/.bash_profile instead of ~/.profile when it exists, so keep
+  # ~/.profile's settings by sourcing it first.
+  if [ ! -f "$PROFILE_FILE" ]; then
+    printf '[ -f ~/.profile ] && . ~/.profile\n' > "$PROFILE_FILE"
+  fi
+  cat >> "$PROFILE_FILE" <<'EOF'
+
+# Family Dashboard kiosk: start the desktop on the touchscreen's console
+if [ -z "$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ]; then
+  startx
+fi
+EOF
+  # startx would otherwise pick the image's default session manager
+  [ -f "$HOME/.xinitrc" ] || printf 'exec openbox-session\n' > "$HOME/.xinitrc"
+else
+  echo "-- Kiosk session already set up, skipping --"
+fi
+mkdir -p "$HOME/.config/openbox"   # so system-update.sh can install the autostart
+
 # ── 6. System packages + kiosk autostart ────────────────────────────
 # Reuses the same script the in-app self-update flow runs, so there's one
 # source of truth for "what a correctly-configured Pi looks like." Runs as
