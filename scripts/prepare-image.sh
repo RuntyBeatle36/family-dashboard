@@ -5,6 +5,12 @@
 #
 #   bash scripts/prepare-image.sh
 #
+# Unattended (used by system/firstboot-provision.sh):
+#   bash scripts/prepare-image.sh --yes [--ssh-off] [--reboot]
+#     --yes      don't ask to confirm (and keep SSH unless --ssh-off)
+#     --ssh-off  remove authorized SSH keys and turn SSH off
+#     --reboot   reboot into the setup guide instead of powering off
+#
 # Every card made from the image then boots straight into the first-run
 # setup guide (Wi-Fi first), as its own unique device. This script:
 #   - erases the dashboard's data (events, to-dos, bulletin, settings,
@@ -29,10 +35,21 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 echo "== Prepare this Pi as a plug-and-play image template =="
 echo "This ERASES all dashboard data, Wi-Fi networks and the Tailscale"
 echo "connection on this Pi, then shuts it down."
-read -r -p "Type ERASE to continue: " answer
-[ "$answer" = "ERASE" ] || { echo "Cancelled."; exit 1; }
+assume_yes=0; ssh_off=""; finish=poweroff
+for arg in "$@"; do
+  case "$arg" in
+    --yes) assume_yes=1 ;;
+    --ssh-off) ssh_off=y ;;
+    --reboot) finish=reboot ;;
+    *) echo "Unknown option: $arg"; exit 1 ;;
+  esac
+done
 
-read -r -p "Also remove SSH keys and turn SSH off in the image? (recommended before giving units away) [y/N]: " ssh_off
+if [ "$assume_yes" != 1 ]; then
+  read -r -p "Type ERASE to continue: " answer
+  [ "$answer" = "ERASE" ] || { echo "Cancelled."; exit 1; }
+  [ -n "$ssh_off" ] || read -r -p "Also remove SSH keys and turn SSH off in the image? (recommended before giving units away) [y/N]: " ssh_off
+fi
 
 echo "-- Stopping the dashboard --"
 sudo systemctl stop dashboard.service
@@ -62,6 +79,27 @@ echo "-- Forgetting Wi-Fi networks --"
 nmcli -t -f NAME,TYPE connection show | while IFS=: read -r name type; do
   [ "$type" = "802-11-wireless" ] && sudo nmcli connection delete id "$name" >/dev/null || true
 done
+# Raspberry Pi Imager's Wi-Fi goes in through cloud-init + netplan, which
+# would put it back on the next boot; its setup files on the boot partition
+# (readable from any PC) hold the Wi-Fi password and the login's password
+# hash. Remove them and keep cloud-init from running again.
+for f in /etc/netplan/*.yaml; do
+  [ -f "$f" ] && sudo grep -q wifis "$f" && sudo rm -f "$f"
+done
+for f in /etc/NetworkManager/system-connections/*; do   # anything nmcli missed
+  [ -f "$f" ] && sudo grep -qE '^type=(wifi|802-11-wireless)' "$f" && sudo rm -f "$f"
+done
+if [ -f /etc/wpa_supplicant/wpa_supplicant.conf ] && sudo grep -q 'network=' /etc/wpa_supplicant/wpa_supplicant.conf; then
+  sudo sed -i '/^network=/,/^}/d' /etc/wpa_supplicant/wpa_supplicant.conf
+fi
+for d in /boot/firmware /boot; do
+  sudo rm -f "$d/network-config" "$d/user-data" "$d/meta-data" "$d/firstboot-provision.sh"
+done
+# cloud-init's own copies of those files, and its logs
+if command -v cloud-init >/dev/null 2>&1; then sudo cloud-init clean --logs --seed >/dev/null 2>&1 || true; fi
+sudo rm -rf /var/lib/cloud/instances /var/lib/cloud/instance /var/lib/cloud/seed
+sudo sh -c 'rm -f /var/log/cloud-init*.log /var/log/family-dashboard-provision.log'
+[ -d /etc/cloud ] && sudo touch /etc/cloud/cloud-init.disabled
 
 echo "-- Making each copy unique on first boot --"
 # family-dashboard-firstboot: new SSH host keys + a random per-device login
@@ -112,9 +150,13 @@ rm -f "$HOME/.bash_history"
 history -c 2>/dev/null || true
 
 echo
-echo "== Done. Powering off. =="
-echo "Next: copy this SD card to an image file (README ▸ Making a"
-echo "plug-and-play SD card image). Don't boot this card again before"
-echo "copying it, or it will start setting itself up."
+if [ "$finish" = reboot ]; then
+  echo "== Done. Restarting into the setup guide. =="
+else
+  echo "== Done. Powering off. =="
+  echo "Next: copy this SD card to an image file (README ▸ Making a"
+  echo "plug-and-play SD card image). Don't boot this card again before"
+  echo "copying it, or it will start setting itself up."
+fi
 sleep 3
-sudo sh -c "rm -f $CLOUD_SUDO; poweroff"
+sudo sh -c "rm -f $CLOUD_SUDO; $finish"

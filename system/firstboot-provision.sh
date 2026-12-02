@@ -8,13 +8,16 @@
 #
 # cloud-init then runs it once, as root, on first boot. It installs a
 # service that waits for the network, runs scripts/provision-pi.sh from
-# GitHub as `user`, and reboots into the dashboard. If provisioning fails
-# (e.g. no Wi-Fi yet), the service tries again on every boot until it works.
-# Progress: /var/log/family-dashboard-provision.log
+# GitHub as `user`, then scripts/prepare-image.sh, which erases the Wi-Fi
+# used for setup (and Imager's setup files on the boot partition) and
+# reboots into the first-run setup guide, ready for its new owner. If
+# provisioning fails (e.g. no Wi-Fi yet), it tries again on every boot.
+# Progress: /var/log/family-dashboard-provision.log (cleared at the end)
 set -u
 
 DESKTOP_USER=user
-SELF=/boot/firmware/firstboot-provision.sh
+SELF=/usr/local/sbin/family-dashboard-provision  # copy off the boot partition, which gets cleaned
+SSH_OFF=1   # 1: turn SSH off for the new owner; 0: keep it (per-device random password)
 UNIT=/etc/systemd/system/family-dashboard-provision.service
 LOG=/var/log/family-dashboard-provision.log
 PROVISION_URL=https://raw.githubusercontent.com/RuntyBeatle36/family-dashboard/main/scripts/provision-pi.sh
@@ -22,6 +25,7 @@ APT_WAIT=/etc/apt/apt.conf.d/90family-dashboard-lock-wait
 
 if [ "${1:-}" != run ]; then
   # Called by cloud-init: install and start the service, don't block boot
+  install -m 755 "$0" "$SELF"
   cat > "$UNIT" <<EOF
 [Unit]
 Description=Family Dashboard first-boot provisioning
@@ -67,10 +71,14 @@ done
 
 rm -f "$APT_WAIT"
 if [ "$ok" = 1 ]; then
-  echo "== provisioning done, rebooting into the dashboard =="
+  echo "== provisioning done; erasing setup Wi-Fi and preparing for the new owner =="
   systemctl disable family-dashboard-provision.service
-  rm -f "$UNIT"   # this script stays on the boot partition, unused
+  rm -f "$UNIT"
   systemctl daemon-reload
+  flags="--yes --reboot"; [ "$SSH_OFF" = 1 ] && flags="$flags --ssh-off"
+  # Ends by rebooting into the setup guide (Wi-Fi first)
+  runuser -l "$DESKTOP_USER" -c "bash /opt/family-dashboard/scripts/prepare-image.sh $flags" && exit 0
+  echo "!! prepare-image.sh failed; rebooting anyway"
   systemctl reboot
 else
   echo "!! provisioning didn't finish; it will try again on the next boot"
