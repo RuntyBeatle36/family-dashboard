@@ -3025,12 +3025,25 @@ function showOsk(target) {
   // fact and nudge the actual scroll container further if it's still
   // covered, rather than trusting the browser got it right.
   target.scrollIntoView({ block: 'center', behavior: 'instant' });
-  const rect = target.getBoundingClientRect();
+  // Keep the field's whole group in view where there is one (a Wi-Fi entry's
+  // password + Connect button), so the button isn't left behind the keyboard,
+  // without ever pushing the field itself off the top.
+  const box = target.closest('.wifi-item.open, .wifi-panel') || target;
+  const rect = box.getBoundingClientRect();
   const visibleBottom = window.innerHeight - oskHeight;
   if (rect.bottom > visibleBottom) {
-    const scrollParent = target.closest('.sidebar, .modal') || document.scrollingElement;
-    scrollParent.scrollTop += (rect.bottom - visibleBottom) + 16; // +16px breathing room
+    const scrollParent = oskScrollParent(target);
+    const topRoom = target.getBoundingClientRect().top - (scrollParent === document.scrollingElement ? 0 : scrollParent.getBoundingClientRect().top) - 8;
+    scrollParent.scrollTop += Math.max(0, Math.min((rect.bottom - visibleBottom) + 16, topRoom)); // +16px breathing room
   }
+}
+
+function oskScrollParent(el) {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY;
+    if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+  }
+  return el.closest('.sidebar, .modal') || document.scrollingElement;
 }
 
 function hideOsk() {
@@ -3564,7 +3577,7 @@ document.getElementById('settings-back').addEventListener('click', () => setting
 document.getElementById('settings-btn').addEventListener('click', () =>
   showSettingsPane(settingsPane, { enter: !settingsNarrow() }));
 
-// Settings ▸ Family Link: on / off / paused, from the same status the
+// Settings ▸ Phone Link: on / off / paused, from the same status the
 // setup guide uses
 async function refreshFamilyStatus() {
   const chip = document.getElementById('family-status');
@@ -3576,7 +3589,7 @@ async function refreshFamilyStatus() {
       screen === 'live'      ? ['on', 'On', 'Share & Manage'] :
       screen === 'reconnect' ? ['paused', 'Paused: needs attention', 'Fix It'] :
       s.code                 ? ['', 'Not finished', 'Continue Setup'] :
-                               ['', 'Off', 'Set Up Family Link'];
+                               ['', 'Off', 'Set Up Phone Link'];
     chip.className = `family-status ${cls}`;
     chip.textContent = label;
     openBtn.textContent = action;
@@ -3642,7 +3655,7 @@ document.getElementById('toggle-gfx-lightning').addEventListener('change', e => 
 
 /* ── Remote Access submenu (opened from Settings) ─────────── */
 // A guided setup for a non-technical owner, one step per screen, then a
-// "share & manage" view once the family link is on. Only two steps are
+// "share & manage" view once Phone Link is on. Only two steps are
 // required; turning off Tailscale key expiry is offered afterwards as a
 // clearly optional extra (skipping it means a quick re-sign-in about twice
 // a year, which the main-screen badge below gives advance warning of). Which screen shows is
@@ -3717,7 +3730,7 @@ function renderRemote() {
     case 'connect': {
       const reconnect = remoteScreen(s) === 'reconnect';
       html = (reconnect
-        ? `<div class="remote-warn">${ICON.alert} <strong>The family link is paused.</strong> This dashboard needs to sign in to Tailscale again. Family members can't open the calendar until you do.</div>
+        ? `<div class="remote-warn">${ICON.alert} <strong>Phone Link is paused.</strong> This dashboard needs to sign in to Tailscale again. Family members can't open the calendar until you do.</div>
            <h4 class="remote-title">Sign this dashboard back in</h4>`
         : `${stepHead(1, 'Connect this dashboard')}
            <p class="settings-desc">This uses a free service called <strong>Tailscale</strong> to reach the
@@ -3730,19 +3743,19 @@ function renderRemote() {
     }
 
     case 'link':
-      html = `${stepHead(2, 'Turn on the family link')}
+      html = `${stepHead(2, 'Turn on Phone Link')}
         <p class="settings-desc">This makes a private link to <strong>just the calendar</strong>. Nothing
         else on this dashboard can be reached from it, and it only works with your family code.</p>`
         + (remoteUi.approveUrl
           ? `<p class="settings-desc"><strong>One more OK:</strong> Tailscale asks you once to allow a link
              that works for people outside your account.</p>
              ${scanBlock(remoteUi.approveUrl, 'Scan this, tap <strong>Enable</strong>, then come back.')}${waitingNote}`
-          : `<div class="remote-actions">${btn('enable', 'Turn on family link', 'btn-accent')}</div>`);
+          : `<div class="remote-actions">${btn('enable', 'Turn on Phone Link', 'btn-accent')}</div>`);
       break;
 
     case 'live': {
       const link = `${ts.publicUrl}#code=${s.code}`;
-      html = `<div class="remote-ok">${ICON.check} <strong>The family link is on.</strong></div>
+      html = `<div class="remote-ok">${ICON.check} <strong>Phone Link is on.</strong></div>
         <p class="settings-desc">Family members scan this with their phone's camera. It opens the calendar
         already signed in. No app or account needed.</p>
         ${qrSvg(link, 'qr-large')}
@@ -3768,7 +3781,7 @@ function renderRemote() {
           Everyone will need the new code or link.</p>
           <div class="remote-actions">
             ${btn('reset', 'Make a new code')}
-            ${btn('off', 'Turn off family link', 'btn-danger-outline')}
+            ${btn('off', 'Turn off Phone Link', 'btn-danger-outline')}
           </div>
         </div>
         <details class="remote-details">
@@ -3877,7 +3890,7 @@ remoteBody.addEventListener('click', async e => {
       if (!confirmTap(el, 'Tap again to turn off')) return;
       return remoteAction('off', async () => {
         await api('DELETE', '/api/remote/code');
-        showToast('Family link turned off.', 'success');
+        showToast('Phone Link turned off.', 'success');
       });
   }
 });
@@ -3903,8 +3916,8 @@ function closeRemoteModal() {
 document.getElementById('remote-close').addEventListener('click', closeRemoteModal);
 remoteModal.addEventListener('click', e => { if (e.target === remoteModal) closeRemoteModal(); });
 
-/* ── Home-screen guide (Settings ▸ Family Link ▸ Show me how) ──
-   Illustrated steps for adding the Family Link to an iPhone or Android
+/* ── Home-screen guide (Settings ▸ Phone Link ▸ Show me how) ──
+   Illustrated steps for adding Phone Link to an iPhone or Android
    home screen, so it opens like an app. The pictures are simple drawn
    phones (inline SVG), with the thing to tap circled. */
 const homescreenModal = document.getElementById('homescreen-modal');
@@ -3967,7 +3980,7 @@ const HS_STEPS = {
         + '<path d="M70 259v7h10v-7M75 252v10M71.5 255.5 75 252l3.5 3.5" class="hs-ico"/>'
         + '<path d="M98 254h8v10h-8zM118 256h8v8h-8z" class="hs-ico"/>'
         + hsRing(64, 248, 22, 22, 6),
-     'Open the Family Link in <strong>Safari</strong>. Tap the <strong>Share</strong> button (a square with an arrow).'],
+     'Open Phone Link in <strong>Safari</strong>. Tap the <strong>Share</strong> button (a square with an arrow).'],
     [() => hsPage(20, 220)
         + '<rect x="6" y="6" width="138" height="268" class="hs-dim"/>'
         + '<rect x="6" y="104" width="138" height="170" rx="14" class="hs-sheet"/>'
@@ -3993,7 +4006,7 @@ const HS_STEPS = {
         + hsText(65, 27, 'family-dashboard…', 'hs-mid hs-small')
         + '<circle cx="130" cy="18" r="1.6" class="hs-dot"/><circle cx="130" cy="24" r="1.6" class="hs-dot"/><circle cx="130" cy="30" r="1.6" class="hs-dot"/>'
         + hsRing(122, 12, 16, 24, 6) + hsPage(48, 268),
-     'Open the Family Link in <strong>Chrome</strong>. Tap the <strong>⋮</strong> menu at the top right.'],
+     'Open Phone Link in <strong>Chrome</strong>. Tap the <strong>⋮</strong> menu at the top right.'],
     [() => hsPage(48, 268) + '<rect x="6" y="6" width="138" height="268" class="hs-dim"/>'
         + '<rect x="56" y="14" width="84" height="146" rx="8" class="hs-sheet"/>'
         + ['New tab', 'History', 'Downloads', 'Share…', 'Add to Home screen', 'Settings']
@@ -4019,10 +4032,10 @@ async function renderHomescreenGuide() {
     const s = await api('GET', '/api/remote/status');
     if (remoteScreen(s) === 'live') {
       extra = `<div class="hs-qr">${qrSvg(`${s.tailscale.publicUrl}#code=${s.code}`)}
-        <p class="settings-desc">Scan this with the phone's camera to open the Family Link, then follow the steps above.
+        <p class="settings-desc">Scan this with the phone's camera to open Phone Link, then follow the steps above.
         If the home-screen icon ever asks for the family code, it's <strong>${escHtml(s.code)}</strong>.</p></div>`;
     } else {
-      extra = '<p class="hs-note">Family Link isn\'t on yet. Turn it on first, then open it on the phone.</p>';
+      extra = '<p class="hs-note">Phone Link isn\'t on yet. Turn it on first, then open it on the phone.</p>';
     }
   } catch { /* the steps still make sense without the code */ }
   homescreenBody.innerHTML = `
@@ -4051,7 +4064,7 @@ function closeHomescreenGuide() {
 document.getElementById('homescreen-close').addEventListener('click', closeHomescreenGuide);
 homescreenModal.addEventListener('click', e => { if (e.target === homescreenModal) closeHomescreenGuide(); });
 
-// Main-screen badge: only when the family link is on (a code exists) and
+// Main-screen badge: only when Phone Link is on (a code exists) and
 // needs the owner — it's paused because Tailscale signed this dashboard
 // out, or that's due within two weeks (the optional key-expiry step was
 // skipped). Tapping it opens the Remote Access screen, which shows the fix.
@@ -4064,8 +4077,8 @@ async function checkRemoteHealth() {
     const paused  = !!s.code && ts.running && ts.state !== 'Running';
     const expires = ts.keyExpiry ? new Date(ts.keyExpiry) : null;
     const dueSoon = !!s.code && expires && expires - Date.now() < REMOTE_WARN_DAYS * 86400000;
-    badge.innerHTML = ICON.alert + (paused ? ' Family Link paused'
-      : ` Family Link: sign in by ${escHtml(expires?.toLocaleDateString([], { month: 'short', day: 'numeric' }) || '')}`);
+    badge.innerHTML = ICON.alert + (paused ? ' Phone Link paused'
+      : ` Phone Link: sign in by ${escHtml(expires?.toLocaleDateString([], { month: 'short', day: 'numeric' }) || '')}`);
     badge.hidden = !(paused || dueSoon);
   } catch { /* server busy/restarting — check again next interval */ }
 }
@@ -4092,6 +4105,11 @@ const ICON = {
   wifiOff: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9a15 15 0 0 1 6.4-3.6M22 9a15 15 0 0 0-8.6-4.3M5.5 12.5a10 10 0 0 1 4.2-2.3M18.5 12.5a10 10 0 0 0-2-1.4M9 16a5 5 0 0 1 6 0M12 19.5h.01M3 3l18 18"/></svg>',
   drop:    '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>',
   sun:     '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  wifi:    '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.4a10 10 0 0 1 14 0M8.5 15.9a5 5 0 0 1 7 0M12 19.5h.01"/></svg>',
+  monitor: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4M9 10.5l2 2 4-4"/></svg>',
+  eye:     '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  eyeOff:  '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/></svg>',
+  phone:   '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>',
 };
 
 /* ══════════════════════════════════════════════════════════
@@ -4104,6 +4122,14 @@ function signalBars(pct) {
   const n = pct >= 75 ? 4 : pct >= 50 ? 3 : pct >= 25 ? 2 : 1;
   return `<span class="wifi-bars" aria-label="Signal ${n} of 4">${[1, 2, 3, 4].map(i =>
     `<i class="${i <= n ? 'on' : ''}" style="height:${i * 25}%"></i>`).join('')}</span>`;
+}
+
+// Password box with a show/hide eye button (a checkbox was too small to tap)
+function passField(placeholder) {
+  return `<div class="wifi-pass-wrap">
+    <input type="password" class="wifi-pass" placeholder="${placeholder}" autocomplete="off">
+    <button type="button" class="wifi-eye" data-wifi="show" aria-label="Show password" aria-pressed="false">${ICON.eye}</button>
+  </div>`;
 }
 
 // onChange(status) fires after a successful connection
@@ -4131,8 +4157,7 @@ function createWifiPicker(container, onChange) {
         <div class="wifi-panel-title">Join a network by name</div>
         <p class="settings-desc">For a network that doesn't show up in the list. Type its name exactly, including capital letters.</p>
         <input type="text" class="wifi-hidden-ssid" placeholder="Network name" autocomplete="off">
-        <input type="password" class="wifi-pass" placeholder="Password (leave empty if there isn't one)" autocomplete="off">
-        <label class="wifi-show"><input type="checkbox" data-wifi="show"> Show password</label>
+        ${passField('Password (leave empty if there isn&#39;t one)')}
         ${st.error ? `<p class="remote-error">${escHtml(st.error)}</p>` : ''}
         <div class="wifi-panel-actions">
           <button class="btn btn-ghost btn-sm" data-wifi="cancel-hidden" ${st.busy ? 'disabled' : ''}>Cancel</button>
@@ -4159,12 +4184,11 @@ function createWifiPicker(container, onChange) {
         <button class="wifi-row" data-wifi="pick" data-i="${i}">
           ${signalBars(n.signal)}
           <span class="wifi-name">${escHtml(n.ssid)}</span>
-          ${n.connected ? '<span class="wifi-tag">Connected</span>' : ''}
+          ${n.connected ? `<span class="wifi-tag">${ICON.check} Connected</span>` : ''}
           ${n.secure ? `<span class="wifi-lock" title="Password protected">${ICON.lock}</span>` : ''}
         </button>
         ${open && !n.connected ? `<div class="wifi-connect">
-          ${n.secure ? '<input type="password" class="wifi-pass" placeholder="Wi-Fi password" autocomplete="off">' : ''}
-          <label class="wifi-show"><input type="checkbox" data-wifi="show"> Show password</label>
+          ${n.secure ? passField('Wi-Fi password') : '<p class="settings-desc">Open network, no password needed.</p>'}
           <div class="wifi-panel-actions">
             <button class="btn btn-ghost btn-sm" data-wifi="pick" data-i="${i}" ${st.busy ? 'disabled' : ''}>Cancel</button>
             <button class="btn btn-accent btn-sm" data-wifi="connect" ${st.busy ? 'disabled' : ''}>${st.busy ? 'Connecting… (up to 30 seconds)' : 'Connect'}</button>
@@ -4225,9 +4249,14 @@ function createWifiPicker(container, onChange) {
         render();
         return container.querySelector('.wifi-item.open .wifi-pass')?.focus();
       }
-      case 'show':
-        item.querySelectorAll('.wifi-pass').forEach(p => { p.type = el.checked ? 'text' : 'password'; });
+      case 'show': {
+        const show = el.getAttribute('aria-pressed') !== 'true';
+        item.querySelectorAll('.wifi-pass').forEach(p => { p.type = show ? 'text' : 'password'; });
+        el.setAttribute('aria-pressed', show);
+        el.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        el.innerHTML = show ? ICON.eyeOff : ICON.eye;
         return;
+      }
       case 'connect': {
         const n = st.networks[st.selected];
         const pass = item.querySelector('.wifi-pass')?.value || '';
@@ -4241,6 +4270,9 @@ function createWifiPicker(container, onChange) {
       }
     }
   });
+  // Tapping the eye mustn't take focus from the password box (that would
+  // close the on-screen keyboard mid-typing)
+  container.addEventListener('pointerdown', e => { if (e.target.closest('.wifi-eye')) e.preventDefault(); });
   // Enter on the on-screen/physical keyboard connects
   container.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || !e.target.matches('.wifi-pass, .wifi-hidden-ssid')) return;
@@ -4325,90 +4357,139 @@ const SETUP_STEPS = ['welcome', 'wifi', 'location', 'screen', 'done'];
 const setup = { step: 'welcome', online: false, loc: null, locBusy: false, locError: '', bench: null };
 let setupWifiPicker = null;
 
-function setupHead(n, title) {
-  return `<p class="remote-step">Step ${n} of 3</p><h2 class="setup-title">${title}</h2>`;
+// Two-pane step layout: heading, art and progress on the left; choices on
+// the right, with the buttons pinned bottom-right so they're always in
+// reach (the right side scrolls on its own on a small screen).
+const SETUP_STAGES = [['wifi', 'Wi-Fi'], ['location', 'Location'], ['screen', 'Screen']];
+
+function setupStepper(step) {
+  const cur = SETUP_STAGES.findIndex(([k]) => k === step);
+  return `<ol class="oobe-steps" aria-label="Step ${cur + 1} of ${SETUP_STAGES.length}">${SETUP_STAGES.map(([, label], i) =>
+    `<li class="${i < cur ? 'done' : i === cur ? 'current' : ''}"><span class="oobe-dot">${i < cur ? ICON.check : i + 1}</span>${label}</li>`).join('')}</ol>`;
+}
+
+function setupPage({ art, title, text, body, actions }) {
+  return `<section class="oobe-side">
+      ${setupStepper(setup.step)}
+      <div class="oobe-art">${art}</div>
+      <h2 class="oobe-title">${title}</h2>
+      <p class="oobe-sub">${text}</p>
+    </section>
+    <section class="oobe-main">
+      <h2 class="oobe-title oobe-title-compact">${title}</h2>
+      <div class="oobe-body">${body}</div>
+      <div class="oobe-actions">${actions}</div>
+    </section>`;
+}
+
+function setupCenter({ art, title, text, actions, ok }) {
+  return `<div class="oobe-center">
+      <div class="oobe-art oobe-art-lg ${ok ? 'oobe-art-ok' : ''}">${art}</div>
+      <h2 class="oobe-title oobe-title-lg">${title}</h2>
+      ${text}
+      <div class="oobe-actions oobe-actions-center">${actions}</div>
+    </div>`;
 }
 
 function renderSetup() {
   let html = '';
+  const center = setup.step === 'welcome' || setup.step === 'done';
   switch (setup.step) {
     case 'welcome':
-      html = `<div class="setup-hero">${ICON.calendar}</div>
-        <h2 class="setup-title">Welcome to your Family Dashboard</h2>
-        <p class="setup-text">Let's get it ready. It takes about 5 minutes: connect to Wi-Fi,
-        tell it where you are, and let it tune itself for this screen.</p>
-        <div class="setup-actions"><button class="btn btn-accent setup-big" data-setup="next">Let's go</button></div>`;
+      html = setupCenter({
+        art: ICON.calendar,
+        title: 'Hi there',
+        text: `<p class="oobe-sub">Let's get your Family Dashboard ready. It takes about 5 minutes:
+          connect to Wi-Fi, tell it where you are, and let it tune itself for this screen.</p>`,
+        actions: '<button class="btn btn-accent oobe-btn oobe-btn-lg" data-setup="next">Get started</button>',
+      });
       break;
 
     case 'wifi':
-      html = `${setupHead(1, 'Connect to the internet')}
-        <p class="setup-text">The dashboard needs the internet for weather and updates.</p>
-        <div id="setup-wifi"></div>
-        <div class="setup-actions">
-          <button class="btn btn-ghost" data-setup="back">Back</button>
-          <button class="btn btn-accent" data-setup="next" ${setup.online ? '' : 'disabled'}>Next</button>
-        </div>`;
+      html = setupPage({
+        art: ICON.wifi,
+        title: 'Let\'s get you connected',
+        text: 'The dashboard uses the internet for weather, alerts and updates. Pick your Wi-Fi network and type its password.',
+        body: '<div id="setup-wifi" class="oobe-wifi"></div>',
+        actions: `<button class="btn btn-ghost oobe-btn" data-setup="back">Back</button>
+          <button class="btn btn-accent oobe-btn" data-setup="next" ${setup.online ? '' : 'disabled'}>Next</button>`,
+      });
       break;
 
     case 'location': {
       const tf = getTimeFormat();
-      html = `${setupHead(2, 'Where is this dashboard?')}
-        <p class="setup-text">Your ZIP code sets the weather, weather alerts and the clock's time zone.</p>
-        <div class="setup-zip">
-          <input type="text" id="setup-zip" inputmode="numeric" maxlength="5" placeholder="ZIP code"
-                 value="${escHtml(setup.loc?.zip || '')}" autocomplete="off">
-          <button class="btn btn-accent" data-setup="zip" ${setup.locBusy ? 'disabled' : ''}>${setup.locBusy ? 'Looking up…' : 'Look up'}</button>
-        </div>
-        ${setup.loc ? `<div class="wifi-current">${ICON.pin} <strong>${escHtml(setup.loc.city)}</strong>${setup.loc.timeZone
-          ? ` · ${escHtml(friendlyTimeZone(setup.loc.timeZone))}` : ''}</div>` : ''}
-        ${setup.locError ? `<p class="remote-error">${escHtml(setup.locError)}</p>` : ''}
-        <p class="setup-text setup-label">How should the clock look?</p>
-        <div class="theme-options">
-          <button class="theme-opt ${tf === '12h' ? 'active' : ''}" data-setup="tf" data-val="12h">3:30 PM</button>
-          <button class="theme-opt ${tf === '24h' ? 'active' : ''}" data-setup="tf" data-val="24h">15:30</button>
-        </div>
-        <div class="setup-actions">
-          <button class="btn btn-ghost" data-setup="back">Back</button>
-          <button class="btn btn-accent" data-setup="next" ${setup.loc ? '' : 'disabled'}>Next</button>
-        </div>`;
+      html = setupPage({
+        art: ICON.pin,
+        title: 'Where is this dashboard?',
+        text: 'Your ZIP code sets the weather, weather alerts and the clock\'s time zone.',
+        body: `<p class="oobe-label">ZIP code</p>
+          <div class="setup-zip">
+            <input type="text" id="setup-zip" inputmode="numeric" maxlength="5" placeholder="e.g. 78414"
+                   value="${escHtml(setup.loc?.zip || '')}" autocomplete="off">
+            <button class="btn btn-accent oobe-btn" data-setup="zip" ${setup.locBusy ? 'disabled' : ''}>${setup.locBusy ? 'Looking up…' : 'Look up'}</button>
+          </div>
+          ${setup.loc ? `<div class="wifi-current">${ICON.pin} <strong>${escHtml(setup.loc.city)}</strong>${setup.loc.timeZone
+            ? ` · ${escHtml(friendlyTimeZone(setup.loc.timeZone))}` : ''}</div>` : ''}
+          ${setup.locError ? `<p class="remote-error">${escHtml(setup.locError)}</p>` : ''}
+          <p class="oobe-label">Clock style</p>
+          <div class="oobe-choices">
+            <button class="oobe-choice ${tf === '12h' ? 'active' : ''}" data-setup="tf" data-val="12h"><strong>3:30 PM</strong><span>12-hour</span></button>
+            <button class="oobe-choice ${tf === '24h' ? 'active' : ''}" data-setup="tf" data-val="24h"><strong>15:30</strong><span>24-hour</span></button>
+          </div>`,
+        actions: `<button class="btn btn-ghost oobe-btn" data-setup="back">Back</button>
+          <button class="btn btn-accent oobe-btn" data-setup="next" ${setup.loc ? '' : 'disabled'}>Next</button>`,
+      });
       break;
     }
 
     case 'screen':
-      html = `${setupHead(3, 'Tune it for this screen')}`
-        + (setup.bench
+      html = setupPage({
+        art: ICON.monitor,
+        title: 'Tune it for this screen',
+        text: 'The dashboard tries its animations and effects, then keeps the nicest ones that still run smoothly here.',
+        body: setup.bench
           ? `<div class="wifi-current">${ICON.check} Done. Using the smoothest look this screen handles well.</div>
-             <p class="setup-text">You can change this anytime in Settings.</p>
-             <div class="setup-actions"><button class="btn btn-accent" data-setup="next">Next</button></div>`
-          : `<p class="setup-text">The dashboard will try out its animations and visual effects and keep
-             the nicest ones that still run smoothly here. It takes about <strong>3 minutes</strong>.
-             The screen will change a few times. Please don't touch it while it works.</p>
-             <div class="setup-actions">
-               <button class="btn btn-ghost" data-setup="back">Back</button>
-               <button class="btn btn-ghost" data-setup="skip-bench">Skip (use the simplest look)</button>
-               <button class="btn btn-accent" data-setup="bench">Start</button>
-             </div>`);
+             <p class="oobe-note">You can change this anytime in Settings ▸ Graphics.</p>`
+          : `<ul class="oobe-facts">
+               <li>${ICON.info}<span>Takes about <strong>3 minutes</strong>.</span></li>
+               <li>${ICON.monitor}<span>The screen changes a few times while it works.</span></li>
+               <li>${ICON.alert}<span>Please don't touch the screen until it's finished.</span></li>
+             </ul>`,
+        actions: setup.bench
+          ? '<button class="btn btn-accent oobe-btn" data-setup="next">Next</button>'
+          : `<button class="btn btn-ghost oobe-btn" data-setup="back">Back</button>
+             <button class="btn btn-ghost oobe-btn" data-setup="skip-bench">Skip</button>
+             <button class="btn btn-accent oobe-btn" data-setup="bench">Start</button>`,
+      });
       break;
 
     case 'done':
-      html = `<div class="setup-hero setup-hero-ok">${ICON.checkCircle}</div>
-        <h2 class="setup-title">You're all set</h2>
-        <p class="setup-text">Add events with <strong>+ Add Event</strong>, and find everything else
-        in <strong>Settings</strong> (the gear button, top right).</p>
-        <p class="setup-text">Want family to see and add events from their phones when they're away
-        from home? You can set that up now, or anytime later in Settings.</p>
-        <div class="setup-actions setup-actions-col">
-          <button class="btn btn-accent setup-big" data-setup="finish">Start using the dashboard</button>
-          <button class="btn btn-ghost" data-setup="finish-remote">Set up phone access first</button>
-        </div>`;
+      html = setupCenter({
+        art: ICON.checkCircle,
+        ok: true,
+        title: 'You\'re all set',
+        text: `<p class="oobe-sub">Add events with <strong>+ Add Event</strong>. Everything else is in
+          <strong>Settings</strong> (the gear button, top right).</p>
+          <p class="oobe-sub">Want family to see and add events from their phones when they're away from
+          home? Set up <strong>Phone Link</strong> now, or anytime later in Settings.</p>`,
+        actions: `<button class="btn btn-ghost oobe-btn" data-setup="finish-remote">${ICON.phone} Set up Phone Link</button>
+          <button class="btn btn-accent oobe-btn oobe-btn-lg" data-setup="finish">Start using the dashboard</button>`,
+      });
       break;
   }
+  setupCard.className = `setup-card oobe${center ? ' oobe-is-center' : ''}`;
   setupCard.innerHTML = html;
 
   if (setup.step === 'wifi') {
     setupWifiPicker = createWifiPicker(document.getElementById('setup-wifi'), s => {
       setup.online = !!s.online;
       document.querySelector('[data-setup="next"]').disabled = !setup.online;
+      // Just connected: move on by itself, like the next screen was the point
+      if (setup.online) setTimeout(() => {
+        if (setup.step !== 'wifi' || document.activeElement?.matches('input')) return;
+        setup.step = 'location';
+        renderSetup();
+      }, 1500);
     });
     setupWifiPicker.start().then(() => {
       setup.online = !!setupWifiPicker.status()?.online;

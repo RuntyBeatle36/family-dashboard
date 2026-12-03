@@ -2110,19 +2110,116 @@ body.osk-open .sidebar { padding-bottom: var(--osk-h, 0px); scroll-padding-botto
 }
 body.osk-open .setup-screen { --osk-on: 1; align-items: flex-start; }
 .setup-screen[hidden] { display: none; }
-.setup-card {
-  width: 100%;
-  max-width: 620px;
-  max-height: 100%;
-  overflow-y: auto;
+/* Windows-setup-like: one big calm panel nearly filling the screen, heading
+   + art + progress on the left, choices on the right, buttons pinned
+   bottom-right. Sized in px/vh so a 7" 1024x600 panel and a 1080p TV both
+   look intentional. */
+.setup-card.oobe {
+  width: min(1120px, 100%);
+  height: min(680px, 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   background: var(--glass-solid-2);
   border: 1px solid var(--glass-border);
-  border-radius: 20px;
-  padding: 1.75rem;
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  animation: oobe-in 0.35s ease-out;
+}
+.setup-card.oobe-is-center { grid-template-columns: 1fr; }
+@keyframes oobe-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.oobe-side {
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
-  box-shadow: var(--shadow);
+  gap: 0.9rem;
+  padding: 2rem 2rem 2rem 2.25rem;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%);
+  border-right: 1px solid var(--glass-border);
+  min-height: 0;
+}
+.oobe-steps { list-style: none; margin: 0 0 auto; padding: 0; display: flex; gap: 0.35rem 1rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--text-dim); }
+.oobe-steps li { display: flex; align-items: center; gap: 0.4rem; }
+.oobe-steps li.current { color: var(--text); font-weight: 700; }
+.oobe-dot {
+  display: inline-grid; place-items: center;
+  width: 1.5rem; height: 1.5rem; border-radius: 50%;
+  border: 1.5px solid currentColor; font-size: 0.72rem; font-weight: 700;
+}
+.oobe-steps li.current .oobe-dot { background: var(--accent); border-color: var(--accent); color: #fff; }
+.oobe-steps li.done .oobe-dot { background: var(--success); border-color: var(--success); color: #fff; }
+.oobe-dot .ico { width: 0.85rem; height: 0.85rem; stroke-width: 3; }
+
+.oobe-art {
+  display: grid; place-items: center;
+  width: 84px; height: 84px; border-radius: 26px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  margin-top: 0.5rem;
+}
+.oobe-art .ico { width: 44px; height: 44px; stroke-width: 1.6; }
+.oobe-art-lg { width: 112px; height: 112px; border-radius: 34px; margin: 0 auto; }
+.oobe-art-lg .ico { width: 60px; height: 60px; }
+.oobe-art-ok { color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); }
+.oobe-title { margin: 0; font-size: 1.9rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; }
+.oobe-title-lg { font-size: 2.4rem; text-align: center; }
+.oobe-title-compact { display: none; }
+.oobe-sub { margin: 0; color: var(--text-dim); font-size: 1.02rem; line-height: 1.55; }
+.oobe-side .oobe-sub { margin-bottom: auto; }
+
+.oobe-main { display: flex; flex-direction: column; min-height: 0; padding: 2rem 2.25rem 1.5rem; gap: 0.75rem; }
+.oobe-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0.85rem; padding: 2px 4px 2px 2px; scrollbar-width: thin; }
+.oobe-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.6rem; padding-top: 0.25rem; }
+.oobe-btn { min-height: 48px; min-width: 116px; padding: 0 1.4rem; font-size: 1rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; }
+.oobe-btn-lg { min-width: 220px; font-size: 1.08rem; }
+.oobe-label { margin: 0.2rem 0 -0.35rem; font-weight: 600; font-size: 0.92rem; }
+.oobe-note { margin: 0; color: var(--text-dim); font-size: 0.92rem; }
+
+.oobe-center {
+  display: flex; flex-direction: column; justify-content: center; gap: 1rem;
+  max-width: 640px; margin: 0 auto; padding: 2rem; text-align: center; min-height: 0; overflow-y: auto;
+}
+.oobe-center .oobe-sub { font-size: 1.1rem; }
+.oobe-actions-center { justify-content: center; margin-top: 0.75rem; }
+
+.oobe-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.oobe-choice {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem;
+  min-height: 64px; padding: 0.7rem 1rem; border-radius: 14px;
+  border: 1.5px solid var(--glass-border); background: transparent; color: var(--text);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.oobe-choice strong { font-size: 1.15rem; }
+.oobe-choice span { font-size: 0.82rem; color: var(--text-dim); }
+.oobe-choice.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+.oobe-facts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.oobe-facts li { display: flex; gap: 0.8rem; align-items: center; padding: 0.85rem 1rem; border-radius: 14px; border: 1px solid var(--glass-border); }
+.oobe-facts .ico { width: 1.4rem; height: 1.4rem; color: var(--accent); }
+
+/* Keyboard up, or a narrow screen: one column, the left side folds into a
+   compact title so the field and buttons stay above the keyboard. */
+body.osk-open .setup-card.oobe:not(.oobe-is-center) { grid-template-columns: 1fr; }
+body.osk-open .oobe-side { display: none; }
+body.osk-open .oobe-title-compact { display: block; font-size: 1.2rem; }
+body.osk-open .oobe-main { padding: 1rem 1.25rem; }
+body.osk-open .oobe-main .oobe-actions { display: none; } /* Connect / Look up / Enter finish typing */
+@media (max-width: 760px) {
+  .setup-card.oobe:not(.oobe-is-center) { grid-template-columns: 1fr; }
+  .oobe-side { display: none; }
+  .oobe-title-compact { display: block; font-size: 1.4rem; }
+  .oobe-main { padding: 1.25rem; }
+}
+/* Short screens (7" panels): tighter spacing, slightly smaller headings */
+@media (max-height: 640px) {
+  .oobe-side { padding: 1.5rem 1.5rem 1.5rem 1.75rem; gap: 0.7rem; }
+  .oobe-main { padding: 1.5rem 1.75rem 1.25rem; }
+  .oobe-title { font-size: 1.6rem; }
+  .oobe-title-lg { font-size: 2rem; }
+  .oobe-art { width: 68px; height: 68px; border-radius: 22px; }
+  .oobe-art .ico { width: 36px; height: 36px; }
+  .oobe-art-lg { width: 92px; height: 92px; }
+  .oobe-art-lg .ico { width: 50px; height: 50px; }
 }
 .setup-hero { text-align: center; color: var(--accent); }
 .setup-hero .ico { width: 56px; height: 56px; stroke-width: 1.5; }
@@ -2141,9 +2238,6 @@ body.osk-open .setup-screen { --osk-on: 1; align-items: flex-start; }
 .wifi-current .ico, .remote-ok .ico { color: var(--success); }
 .remote-warn .ico { color: #e0a030; }
 .wifi-lock { color: var(--text-dim); display: inline-flex; }
-.setup-title { margin: 0; font-size: 1.5rem; }
-.setup-text { margin: 0; color: var(--text-dim); line-height: 1.5; }
-.setup-label { color: var(--text); font-weight: 600; margin-top: 0.4rem; }
 .setup-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.6rem; margin-top: 0.5rem; }
 .setup-actions .btn { min-height: 48px; padding: 0 1.4rem; font-size: 1rem; }
 .setup-actions-col { flex-direction: column; align-items: stretch; }
@@ -2153,25 +2247,36 @@ body.osk-open .setup-screen { --osk-on: 1; align-items: flex-start; }
   flex: 1;
   min-width: 0;
   font-size: 1.3rem;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   padding: 0.6rem 0.9rem;
+  min-height: 48px;
 }
 .setup-zip .btn { min-height: 48px; }
 .setup-card .theme-opt { min-height: 48px; font-size: 1rem; }
 
 /* ── Wi-Fi picker (setup guide + Settings ▸ Wi-Fi) ───────── */
-.wifi-current { padding: 0.6rem 0.8rem; border-radius: 10px; background: rgba(77, 216, 152, 0.14); }
-.wifi-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-weight: 600; margin-top: 0.3rem; }
-.wifi-list { display: flex; flex-direction: column; gap: 0.35rem; }
-.wifi-item { border: 1px solid var(--glass-border); border-radius: 12px; overflow: hidden; }
-.wifi-item.open { border-color: var(--accent); }
+.wifi-current { display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 0.95rem; border-radius: 12px; background: rgba(77, 216, 152, 0.14); }
+.wifi-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-weight: 600; margin: 0.3rem 0 0.15rem; }
+.wifi-list { display: flex; flex-direction: column; gap: 0.45rem; }
+.wifi-item { border: 1.5px solid var(--glass-border); border-radius: 14px; overflow: hidden; transition: border-color 0.15s, background 0.15s; }
+.wifi-item:has(.wifi-tag) { border-color: color-mix(in srgb, var(--success) 55%, transparent); }
+.wifi-item.open { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.wifi-pass-wrap { position: relative; display: flex; }
+.wifi-pass-wrap .wifi-pass { flex: 1; min-width: 0; padding-right: 3.2rem !important; min-height: 48px; }
+.wifi-eye {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 44px; height: 40px; display: grid; place-items: center;
+  border: none; border-radius: 10px; background: transparent; color: var(--text-dim); cursor: pointer;
+}
+.wifi-eye .ico { width: 1.35rem; height: 1.35rem; }
+.wifi-eye[aria-pressed="true"] { color: var(--accent); }
 .wifi-row {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   width: 100%;
-  min-height: 52px;
-  padding: 0 0.9rem;
+  min-height: 56px;
+  padding: 0 1rem;
   background: transparent;
   border: none;
   color: var(--text);
@@ -2181,11 +2286,11 @@ body.osk-open .setup-screen { --osk-on: 1; align-items: flex-start; }
   cursor: pointer;
 }
 .wifi-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wifi-tag { font-size: 0.75rem; color: var(--success); font-weight: 600; }
+.wifi-tag { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.8rem; color: var(--success); font-weight: 600; }
 .wifi-bars { display: inline-flex; align-items: flex-end; gap: 2px; width: 22px; height: 16px; flex: none; }
 .wifi-bars i { flex: 1; border-radius: 1px; background: var(--text-dimmer); }
 .wifi-bars i.on { background: var(--text); }
-.wifi-connect { display: flex; flex-direction: column; gap: 0.5rem; padding: 0 0.9rem 0.9rem; }
+.wifi-connect { display: flex; flex-direction: column; gap: 0.6rem; padding: 0 1rem 1rem; }
 .wifi-panel {
   display: flex;
   flex-direction: column;
@@ -2355,7 +2460,7 @@ body.osk-open .setup-screen { --osk-on: 1; align-items: flex-start; }
 
 .settings-update { border-color: var(--accent) !important; }
 
-/* Family Link */
+/* Phone Link */
 .family-hero-top { display: flex; align-items: center; gap: 0.85rem; }
 .family-hero-tile { --tile: #2fb35a; width: 44px; height: 44px; border-radius: 12px; }
 .family-hero-tile .ico { width: 26px; height: 26px; }
@@ -2385,7 +2490,7 @@ body.osk-open .setup-screen { --osk-on: 1; align-items: flex-start; }
 }
 
 /* ══════════════════════════════════════════════════════════
-   HOME-SCREEN GUIDE (Settings ▸ Family Link)
+   HOME-SCREEN GUIDE (Settings ▸ Phone Link)
    ══════════════════════════════════════════════════════════ */
 .homescreen-modal { max-width: 860px; }
 .hs-tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; }

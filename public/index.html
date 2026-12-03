@@ -335,7 +335,7 @@
       <div class="settings-nav-group">Connections</div>
       <button class="settings-nav-item" data-pane="family" style="--tile:#2fb35a">
         <span class="settings-tile"><svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17.5" cy="9.5" r="2.5"/><path d="M16 14.6a5 5 0 0 1 6 4.9"/></svg></span>
-        Family Link
+        Phone Link
       </button>
       <button class="settings-nav-item" data-pane="wifi" style="--tile:#2f7cf6">
         <span class="settings-tile"><svg class="ico" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><path d="M12 19.5h.01"/></svg></span>
@@ -565,8 +565,8 @@
           </div>
         </div>
 
-        <!-- Family Link -->
-        <div class="settings-pane" data-pane="family" data-title="Family Link">
+        <!-- Phone Link -->
+        <div class="settings-pane" data-pane="family" data-title="Phone Link">
           <div class="settings-section family-hero">
             <div class="family-hero-top">
               <span class="settings-tile family-hero-tile"><svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17.5" cy="9.5" r="2.5"/><path d="M16 14.6a5 5 0 0 1 6 4.9"/></svg></span>
@@ -580,7 +580,7 @@
               <li>Nothing to install and no accounts for family members. They scan a code once.</li>
               <li>Only the calendar can be reached. Everything else stays on this dashboard.</li>
             </ul>
-            <button class="btn btn-accent" id="remote-open-btn" type="button">Set Up Family Link</button>
+            <button class="btn btn-accent" id="remote-open-btn" type="button">Set Up Phone Link</button>
           </div>
           <div class="settings-section">
             <div class="settings-section-title">Put it on the home screen</div>
@@ -678,12 +678,12 @@
   </div>
 </div>
 
-<!-- ── Home-screen guide (opened from Settings ▸ Family Link) ── -->
+<!-- ── Home-screen guide (opened from Settings ▸ Phone Link) ── -->
 <div id="homescreen-modal" class="modal-overlay" hidden>
   <div class="modal ui-panel ui-panel-lg">
     <header class="panel-head">
       <button class="btn btn-ghost btn-sm" id="homescreen-close">‹ Back</button>
-      <h3 class="panel-title">Add Family Link to a Home Screen</h3>
+      <h3 class="panel-title">Add Phone Link to a Home Screen</h3>
       <span></span>
     </header>
     <div class="panel-body" id="homescreen-body"></div>
@@ -714,7 +714,7 @@
         <ul class="settings-desc reset-list">
           <li>All calendar events, to-dos and bulletin posts</li>
           <li>All settings (location, display, alerts…)</li>
-          <li>The family code and Family Link</li>
+          <li>The family code and Phone Link</li>
           <li>The Tailscale connection</li>
         </ul>
       </div>
@@ -733,14 +733,14 @@
   </div>
 </div>
 
-<!-- ── Family Link setup and sharing (opened from Settings) ── -->
+<!-- ── Phone Link setup and sharing (opened from Settings) ── -->
 <!-- Content is drawn by app.js as a guided, one-step-at-a-time setup
      (then a "share & manage" view once it's on) — see renderRemote(). -->
 <div id="remote-modal" class="modal-overlay" hidden>
   <div class="modal ui-panel ui-panel-md">
     <header class="panel-head">
       <button class="btn btn-ghost btn-sm" id="remote-close">‹ Back</button>
-      <h3 class="panel-title">Family Link</h3>
+      <h3 class="panel-title">Phone Link</h3>
       <span></span>
     </header>
     <div class="panel-body"><div id="remote-body" class="remote-body settings-section"><p class="settings-desc">Checking…</p></div></div>

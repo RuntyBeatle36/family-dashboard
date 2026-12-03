@@ -199,13 +199,13 @@ anywhere: they scan a QR code or open a link, with no app or account. You
 get SSH to the Pi from anywhere too.
 
 Setup is a guided, step-by-step screen written for non-technical owners:
-**Settings ▸ Family Link ▸ Set Up Family Link**. It works
+**Settings ▸ Phone Link ▸ Set Up Phone Link**. It works
 on the wall screen itself; every link is shown as a QR code to scan with a
 phone, and each step advances by itself once it's done on the phone:
 
 1. **Connect this dashboard.** Scan, then sign in to Tailscale with a
    Google, Apple or Microsoft account (creates a free account; one time).
-2. **Turn on the family link.** Creates the family code and the public link.
+2. **Turn on Phone Link.** Creates the family code and the public link.
    The first time, Tailscale asks once to allow public links.
 3. *(Optional, shown afterwards)* **Never sign in again.** Turn off
    Tailscale's key expiry for the Pi. If skipped, Tailscale signs the Pi out
@@ -215,13 +215,13 @@ phone, and each step advances by itself once it's done on the phone:
 
 Then the screen shows a QR code family members scan (it signs them straight
 in), the link to copy/share, and the code (e.g. `K7QM-4XPD`). *Make a new
-code* signs everyone out; *Turn off family link* takes it down.
+code* signs everyone out; *Turn off Phone Link* takes it down.
 
-**On phones:** the Family Link page is installable (app icon + web app
+**On phones:** the Phone Link page is installable (app icon + web app
 manifest). After the first sign-in it offers, once, to be added to the home
 screen, with short steps for iPhone and a one-tap **Install** where Android
 Chrome supports it (a footer button brings the steps back). On the
-dashboard, **Settings ▸ Family Link ▸ Show me how** shows illustrated
+dashboard, **Settings ▸ Phone Link ▸ Show me how** shows illustrated
 step-by-step pictures for iPhone and Android. iPhone home-screen apps don't
 share Safari's sign-in, so a signed-in iPhone gets a one-time **home-screen
 pass** in its page address (and manifest `start_url`); the icon's first
@@ -246,7 +246,7 @@ How it works:
   Tailscale SSH is deliberately off, since it could only sign in as the app
   account. The dashboard is also at `http://family-dashboard:3000` from your
   Tailscale devices.
-- Turning Family Link off (Settings ▸ Family Link) deletes the code, signs everyone out,
+- Turning Phone Link off (Settings ▸ Phone Link) deletes the code, signs everyone out,
   and takes the public link down.
 
 ---
