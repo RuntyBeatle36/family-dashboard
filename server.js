@@ -815,8 +815,18 @@ app.post('/api/remote/funnel', async (req, res) => {
 // ── First-run setup, Wi-Fi, reset (see setup.js) ──────────────────
 // Main app only (home network / owner's Tailscale devices), like the rest
 // of Settings.
+// Boards whose graphics settings are already known from the benchmark
+// (Pi 4 at 1080p and on the 7" 1024x600 panel: Frosted Glass Off, Animated
+// Sky Full, smooth). Setup skips its screen-tuning step on these; any other
+// board still runs the benchmark there.
+function boardModel() {
+  try { return fs.readFileSync('/proc/device-tree/model', 'utf8').replace(/ /g, '').trim(); }
+  catch { return ''; }
+}
+const KNOWN_GFX_BOARD = /^Raspberry Pi (4 Model B|400|Compute Module 4)/;
+
 app.get('/api/setup/state', async (req, res) => {
-  res.json({ firstRun: setup.isFirstRun(), wifi: await setup.wifiStatus() });
+  res.json({ firstRun: setup.isFirstRun(), wifi: await setup.wifiStatus(), knownBoard: KNOWN_GFX_BOARD.test(boardModel()) });
 });
 
 app.get('/api/setup/wifi/networks', async (req, res) => {

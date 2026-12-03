@@ -2256,6 +2256,16 @@ body.osk-open .oobe-main .oobe-actions { display: none; } /* Connect / Look up /
   min-height: 48px;
 }
 .setup-zip .btn { min-height: 48px; }
+.setup-find input { font-size: 1.05rem; letter-spacing: 0; }
+.setup-find select { flex: 0 0 6.2rem; min-height: 48px; font-size: 1.05rem; }
+.oobe-link {
+  align-self: flex-start; background: none; border: 0; padding: 0.35rem 0; margin-top: -0.2rem;
+  color: var(--accent); font: inherit; font-size: 0.95rem; font-weight: 600; cursor: pointer;
+}
+.oobe-find { display: flex; flex-direction: column; gap: 0.6rem; }
+.oobe-find .oobe-label { margin: 0; }
+.oobe-zips { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.5rem; }
+.oobe-zips .oobe-choice { min-height: 56px; padding: 0.5rem 0.8rem; }
 .setup-card .theme-opt { min-height: 48px; font-size: 1rem; }
 
 /* ── Wi-Fi picker (setup guide + Settings ▸ Wi-Fi) ───────── */

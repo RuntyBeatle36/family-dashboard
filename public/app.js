@@ -4375,14 +4375,16 @@ document.getElementById('reset-confirm').addEventListener('click', async e => {
    ══════════════════════════════════════════════════════════ */
 const setupScreen = document.getElementById('setup-screen');
 const setupCard   = document.getElementById('setup-card');
-const SETUP_STEPS = ['welcome', 'wifi', 'location', 'screen', 'done'];
-const setup = { step: 'welcome', online: false, loc: null, locBusy: false, locError: '', bench: null };
+// 'screen' (graphics benchmark) is dropped on boards with known settings
+let SETUP_STEPS = ['welcome', 'wifi', 'location', 'screen', 'done'];
+const setup = { step: 'welcome', online: false, loc: null, locBusy: false, locError: '', bench: null, zipDraft: '', find: null };
+const US_STATES = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
 let setupWifiPicker = null;
 
 // Two-pane step layout: heading, art and progress on the left; choices on
 // the right, with the buttons pinned bottom-right so they're always in
 // reach (the right side scrolls on its own on a small screen).
-const SETUP_STAGES = [['wifi', 'Wi-Fi'], ['location', 'Location'], ['screen', 'Screen']];
+let SETUP_STAGES = [['wifi', 'Wi-Fi'], ['location', 'Location'], ['screen', 'Screen']];
 
 function setupStepper(step) {
   const cur = SETUP_STAGES.findIndex(([k]) => k === step);
@@ -4447,12 +4449,13 @@ function renderSetup() {
         body: `<p class="oobe-label">ZIP code</p>
           <div class="setup-zip">
             <input type="text" id="setup-zip" inputmode="numeric" maxlength="5" placeholder="e.g. 78414"
-                   value="${escHtml(setup.loc?.zip || '')}" autocomplete="off">
+                   value="${escHtml(setup.zipDraft || setup.loc?.zip || '')}" autocomplete="off">
             <button class="btn btn-accent oobe-btn" data-setup="zip" ${setup.locBusy ? 'disabled' : ''}>${setup.locBusy ? 'Looking up…' : 'Look up'}</button>
           </div>
           ${setup.loc ? `<div class="wifi-current">${ICON.pin} <strong>${escHtml(setup.loc.city)}</strong>${setup.loc.timeZone
             ? ` · ${escHtml(friendlyTimeZone(setup.loc.timeZone))}` : ''}</div>` : ''}
           ${setup.locError ? `<p class="remote-error">${escHtml(setup.locError)}</p>` : ''}
+          ${setupZipFinder()}
           <p class="oobe-label">Clock style</p>
           <div class="oobe-choices">
             <button class="oobe-choice ${tf === '12h' ? 'active' : ''}" data-setup="tf" data-val="12h"><strong>3:30 PM</strong><span>12-hour</span></button>
@@ -4529,8 +4532,70 @@ function friendlyTimeZone(tz) {
   } catch { return tz; }
 }
 
-async function setupLookupZip() {
-  const zip = document.getElementById('setup-zip').value.trim();
+// "Don't know your ZIP code?": city + state → that town's ZIP codes
+// (Zippopotam.us, same free service as the ZIP lookup itself)
+function setupZipFinder() {
+  const f = setup.find;
+  if (!f) return '<button class="oobe-link" data-setup="find-open">Don&#39;t know your ZIP code?</button>';
+  return `<div class="oobe-find">
+      <p class="oobe-label">Find your ZIP code</p>
+      <div class="setup-zip setup-find">
+        <input type="text" id="setup-find-city" placeholder="City or town" value="${escHtml(f.city)}" autocomplete="off">
+        <select id="setup-find-state" aria-label="State">
+          <option value="">State</option>
+          ${US_STATES.map(st => `<option ${st === f.st ? 'selected' : ''}>${st}</option>`).join('')}
+        </select>
+        <button class="btn btn-accent oobe-btn" data-setup="find" ${f.busy ? 'disabled' : ''}>${f.busy ? 'Finding…' : 'Find'}</button>
+      </div>
+      ${f.error ? `<p class="remote-error">${escHtml(f.error)}</p>` : ''}
+      ${f.results ? `<p class="oobe-note">Tap yours. Any ZIP code in your town works; it only sets the weather and time zone.</p>
+        <div class="oobe-zips">${f.results.map(r =>
+          `<button class="oobe-choice" data-setup="pick-zip" data-val="${escHtml(r.zip)}"><strong>${escHtml(r.zip)}</strong><span>${escHtml(r.place)}</span></button>`).join('')}</div>` : ''}
+    </div>`;
+}
+
+// Keep what's typed when the step redraws
+function setupKeepDrafts() {
+  const zip = document.getElementById('setup-zip');
+  if (zip) setup.zipDraft = zip.value.trim();
+  const city = document.getElementById('setup-find-city');
+  if (city && setup.find) {
+    setup.find.city = city.value.trim();
+    setup.find.st = document.getElementById('setup-find-state').value;
+  }
+}
+
+async function setupFindZip() {
+  setupKeepDrafts();
+  const f = setup.find;
+  if (!f.city || !f.st) { f.error = 'Type your city and pick your state.'; f.results = null; return renderSetup(); }
+  f.busy = true; f.error = ''; renderSetup();
+  try {
+    const r = await fetch(`https://api.zippopotam.us/us/${encodeURIComponent(f.st.toLowerCase())}/${encodeURIComponent(f.city.toLowerCase())}`,
+      { signal: AbortSignal.timeout(8000) });
+    if (r.status === 404) throw new Error('none');
+    if (!r.ok) throw new Error('net');
+    const d = await r.json();
+    const seen = new Set();
+    f.results = (d.places || [])
+      .map(p => ({ zip: p['post code'], place: p['place name'] }))
+      .filter(p => p.zip && !seen.has(p.zip) && seen.add(p.zip))
+      .sort((a, b) => a.zip.localeCompare(b.zip));
+    if (!f.results.length) throw new Error('none');
+  } catch (err) {
+    f.results = null;
+    f.error = err.message === 'none'
+      ? `Couldn't find ${f.city}, ${f.st}. Check the spelling, or try a nearby larger town.`
+      : "Couldn't look that up. Check the Wi-Fi and try again.";
+  }
+  f.busy = false;
+  renderSetup();
+}
+
+async function setupLookupZip(picked) {
+  setupKeepDrafts();
+  const zip = picked || setup.zipDraft;
+  setup.zipDraft = zip;
   if (!/^\d{5}$/.test(zip)) { setup.locError = 'Type a 5-digit ZIP code.'; return renderSetup(); }
   setup.locBusy = true; setup.locError = ''; renderSetup();
   try {
@@ -4584,7 +4649,17 @@ setupCard.addEventListener('click', async e => {
   const el = e.target.closest('[data-setup]');
   if (!el || el.disabled) return;
   const i = SETUP_STEPS.indexOf(setup.step);
+  if (setup.step === 'location') setupKeepDrafts();
   switch (el.dataset.setup) {
+    case 'find-open':
+      setup.find = { city: '', st: '', busy: false, error: '', results: null };
+      renderSetup();
+      return document.getElementById('setup-find-city')?.focus();
+    case 'find':
+      return setupFindZip();
+    case 'pick-zip':
+      setup.find = null; // done with it; the ZIP field shows the pick
+      return setupLookupZip(el.dataset.val);
     case 'next':
       if (setup.step === 'location') await setupSaveLocation();
       setup.step = SETUP_STEPS[i + 1];
@@ -4613,6 +4688,7 @@ setupCard.addEventListener('click', async e => {
 });
 setupCard.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'setup-zip') { e.preventDefault(); setupLookupZip(); }
+  if (e.key === 'Enter' && e.target.id === 'setup-find-city') { e.preventDefault(); setupFindZip(); }
 });
 
 api('GET', '/api/setup/state').then(s => {
@@ -4620,6 +4696,15 @@ api('GET', '/api/setup/state').then(s => {
   // A touchscreen with no keyboard attached — turn the on-screen keyboard
   // on before the first text field (the Wi-Fi password) needs it.
   if (navigator.maxTouchPoints > 0 && localStorage.getItem('oskEnabled') === null) localStorage.setItem('oskEnabled', 'true');
+  if (s.knownBoard) {
+    // Benchmarked already (Pi 4): use its result, no tuning step
+    SETUP_STEPS = SETUP_STEPS.filter(k => k !== 'screen');
+    SETUP_STAGES = SETUP_STAGES.filter(([k]) => k !== 'screen');
+    localStorage.setItem('gfxGlass', 'off');
+    localStorage.setItem('gfxWxQuality', 'full');
+    applyGlassSetting();
+    applyWxMode(wxMode);
+  }
   setupScreen.hidden = false;
   renderSetup();
 }).catch(() => {});

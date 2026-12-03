@@ -142,9 +142,12 @@ Graphics Benchmark. If the screen stays black after switching, SSH in and run
 A brand-new dashboard opens a full-screen, touch-friendly setup guide
 instead of the dashboard: **Wi-Fi** (pick a network, type the password on the
 on-screen keyboard) → **ZIP code** (sets weather, alerts and the Pi's time
-zone) and clock style → **screen tuning** (runs the graphics benchmark and
-applies the best settings, or skip) → done, with an offer to set up phone
-access. Everything stays changeable in Settings, including **📶 Wi-Fi**.
+zone; "Don't know your ZIP code?" finds it from city and state) and clock
+style → **screen tuning** (runs the graphics benchmark and applies the best
+settings, or skip) → done, with an offer to set up phone access. On a Pi 4
+(or Pi 400 / Compute Module 4) the screen-tuning step is left out: it's
+already benchmarked, so setup just applies Frosted Glass Off and Animated
+Sky Full. Everything stays changeable in Settings, including **📶 Wi-Fi**.
 
 It only appears in first-run mode (`db/first-run`), which is turned on by a
 fresh `provision-pi.sh` install, `prepare-image.sh`, or **Settings ▸ Reset**
