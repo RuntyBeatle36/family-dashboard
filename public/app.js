@@ -2977,9 +2977,31 @@ function oskEnter() {
     oskInsert('\n');
     return;
   }
-  // Matches native behavior: Enter in a single-line input submits its form.
-  oskTarget.form?.requestSubmit();
-  oskTarget.blur();
+  // Same as a physical keyboard: an Enter keydown first, so fields with
+  // their own Enter action (Wi-Fi password → Connect, ZIP → Look up) get it,
+  // then a single-line input's form submits unless that handled it.
+  const target = oskTarget;
+  const ev = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true });
+  if (target.dispatchEvent(ev)) target.form?.requestSubmit();
+  target.blur();
+}
+
+// Run fn once the current tap is over. Closing the keyboard the moment a
+// finger lands on Enter/Hide let the rest of that tap fall through to
+// whatever moved under it (in setup: the Back button, which restarted the
+// guide). Waits for the tap's click (and swallows it), with a timeout in
+// case no click comes.
+function oskAfterTap(fn) {
+  let done = false;
+  const run = () => {
+    if (done) return;
+    done = true;
+    document.removeEventListener('click', onClick, true);
+    fn();
+  };
+  const onClick = e => { e.preventDefault(); e.stopPropagation(); run(); };
+  document.addEventListener('click', onClick, true);
+  setTimeout(run, 1500);
 }
 
 osk.addEventListener('pointerdown', e => {
@@ -2992,11 +3014,11 @@ osk.addEventListener('pointerdown', e => {
   const btn = e.target.closest('.osk-key');
   if (!btn) return;
   const key = btn.dataset.key;
-  if (key === 'dismiss') { oskTarget?.blur(); hideOsk(); return; }
+  if (key === 'dismiss') { oskAfterTap(() => { oskTarget?.blur(); hideOsk(); }); return; }
+  if (key === 'enter') { oskAfterTap(oskEnter); return; }
   if (key === 'char') { oskInsert(btn.dataset.char); if (oskShift) { oskShift = false; buildOsk(); } }
   else if (key === 'space') oskInsert(' ');
   else if (key === 'backspace') oskBackspace();
-  else if (key === 'enter') oskEnter();
   else if (key === 'shift') { oskShift = !oskShift; buildOsk(); }
   else if (key === 'mode-symbols') { oskMode = 'symbols'; buildOsk(); }
   else if (key === 'mode-letters') { oskMode = 'letters'; oskShift = false; buildOsk(); }
