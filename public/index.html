@@ -33,7 +33,17 @@
     #boot-cover .dots i:nth-child(3) { animation-delay: .36s; }
     @keyframes boot-pulse { 50% { opacity: 1; } }
   </style>
-  <link rel="stylesheet" href="/style.css" />
+  <!-- Not render-blocking (media="print" until it loads), so the cover above
+       paints at once; a blocking stylesheet left Chromium's window white
+       while it loaded. The app's scripts wait for it (end of body). -->
+  <link rel="stylesheet" href="/style.css" media="print" id="main-css" />
+  <script>
+    window.cssReady = new Promise(done => {
+      const l = document.getElementById('main-css');
+      const on = () => { l.media = 'all'; done(); };
+      if (l.sheet) on(); else { l.addEventListener('load', on); l.addEventListener('error', on); }
+    });
+  </script>
   <title>Family Dashboard</title>
 </head>
 <body>
@@ -1016,7 +1026,13 @@
   </div>
 </div>
 
-<script src="/vendor/qrcode.js"></script>
-<script src="/app.js"></script>
+<script>
+  // After the stylesheet (see head), in order, as before
+  cssReady.then(() => ['/vendor/qrcode.js', '/app.js'].forEach(src => {
+    const el = document.createElement('script');
+    el.src = src; el.async = false;
+    document.body.appendChild(el);
+  }));
+</script>
 </body>
 </html>
