@@ -146,7 +146,10 @@ echo "-- Clearing logs, history and caches --"
 sudo journalctl --rotate >/dev/null 2>&1 || true
 sudo journalctl --vacuum-time=1s >/dev/null 2>&1 || true
 sudo apt-get clean
-rm -f "$HOME/.bash_history"
+rm -f "$HOME/.bash_history" "$HOME/.xsession-errors" "$HOME/.sudo_as_admin_successful"
+# The pre-move app copy setup-app-account.sh keeps as a fallback, and
+# install caches (npm, browser)
+rm -rf "$HOME/family-dashboard.pre-move" "$HOME/.npm" "$HOME/.cache"
 history -c 2>/dev/null || true
 
 echo

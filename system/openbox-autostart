@@ -1,4 +1,29 @@
-xrandr --output HDMI-1 --mode 1920x1080 --rate 60.00 &
+# Screen mode: the screen's own resolution (e.g. 1024x600 on a 7" panel),
+# capped at 1920x1080 so a 4K TV doesn't render the page at 4K. Not
+# backgrounded, so Chromium opens at the final size.
+OUT=$(xrandr | awk '/ connected/ {print $1; exit}')
+PREF=$(xrandr | awk -v o="$OUT" '$1 == o {f = 1; next} f && /^[^ ]/ {exit} f && /\+/ {print $1; exit}')
+W=${PREF%x*}; H=${PREF#*x}; H=${H%%[!0-9]*}
+if [ -n "$OUT" ] && [ -n "$W" ] && [ "$W" -le 1920 ] && [ "$H" -le 1080 ]; then
+  xrandr --output "$OUT" --mode "$W"x"$H"
+elif [ -n "$OUT" ]; then
+  xrandr --output "$OUT" --mode 1920x1080 --rate 60.00
+fi
+# Sound: if the screen has speakers (its HDMI info lists an audio format),
+# make HDMI the default output at full level; Settings ▸ Volume in the app
+# sets the actual loudness. Otherwise PipeWire may pick the headphone jack,
+# and the chime/alerts play nowhere. Backgrounded: waits for PipeWire.
+if grep -hs sad_count /proc/asound/card*/eld* | awk '$2 > 0 {f = 1} END {exit !f}'; then
+  (
+    for i in $(seq 1 30); do
+      ID=$(wpctl status -n 2>/dev/null | sed -n '/Sinks:/,/Sources:/p' |
+           grep -oE '[0-9]+\. alsa_output[^ ]*hdmi[^ ]*' | head -1 | cut -d. -f1)
+      if [ -n "$ID" ]; then wpctl set-default "$ID"; wpctl set-volume "$ID" 1.0; break; fi
+      sleep 1
+    done
+  ) &
+fi
+
 # Disable screen blanking
 xset s off
 xset s noblank
