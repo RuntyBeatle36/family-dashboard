@@ -133,6 +133,9 @@ else
 fi
 mkdir -p "$HOME/.config/openbox"   # so system-update.sh can install the autostart
 
+# Branded boot screen (logo instead of rainbow square + boot text)
+bash "$REPO_DIR/scripts/boot-splash.sh" || echo "!! Boot screen setup failed, continuing (the dashboard works without it)"
+
 # Kiosk browser policy: no "Save password?" (e.g. after typing the Wi-Fi
 # password in the setup guide), autofill, translate or sign-in pop-ups
 if ! cmp -s "$REPO_DIR/system/chromium-policy.json" /etc/chromium/policies/managed/family-dashboard.json; then

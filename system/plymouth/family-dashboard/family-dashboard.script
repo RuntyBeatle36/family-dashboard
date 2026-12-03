@@ -1,0 +1,34 @@
+# Family Dashboard boot screen: the dashboard's night-sky colours, the app
+# icon + name in the middle and three gently pulsing dots while it loads.
+# Sized to the screen: about 1x on a 1080p TV, smaller on a 7" 1024x600.
+
+W = Window.GetWidth();
+H = Window.GetHeight();
+Window.SetBackgroundTopColor(0.027, 0.043, 0.086);
+Window.SetBackgroundBottomColor(0.051, 0.094, 0.188);
+
+f = H / 820;
+if (f < 0.6) f = 0.6;
+if (f > 1.2) f = 1.2;
+
+logo_raw = Image("logo.png");
+logo = logo_raw.Scale(logo_raw.GetWidth() * f, logo_raw.GetHeight() * f);
+logo_sprite = Sprite(logo);
+logo_sprite.SetPosition(W / 2 - logo.GetWidth() / 2, H / 2 - logo.GetHeight() / 2 - 30 * f, 10);
+
+dot = Image("dot.png").Scale(16 * f, 16 * f);
+dots_y = H / 2 + logo.GetHeight() / 2 - 30 * f + 28 * f;
+for (i = 0; i < 3; i++) {
+  dots[i] = Sprite(dot);
+  dots[i].SetPosition(W / 2 + (i - 1) * 30 * f - 8 * f, dots_y, 10);
+  dots[i].SetOpacity(0.25);
+}
+
+t = 0;
+fun refresh_callback() {
+  t++;
+  for (i = 0; i < 3; i++) {
+    dots[i].SetOpacity(0.25 + 0.75 * (0.5 + 0.5 * Math.Sin(t / 10 - i * 0.9)));
+  }
+}
+Plymouth.SetRefreshFunction(refresh_callback);

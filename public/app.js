@@ -4384,7 +4384,7 @@ function setupPage({ art, title, text, body, actions }) {
 
 function setupCenter({ art, title, text, actions, ok }) {
   return `<div class="oobe-center">
-      <div class="oobe-art oobe-art-lg ${ok ? 'oobe-art-ok' : ''}">${art}</div>
+      <div class="oobe-art oobe-art-lg ${ok ? 'oobe-art-ok' : 'oobe-art-brand'}">${art}</div>
       <h2 class="oobe-title oobe-title-lg">${title}</h2>
       ${text}
       <div class="oobe-actions oobe-actions-center">${actions}</div>
