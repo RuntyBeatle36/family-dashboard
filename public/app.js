@@ -1916,8 +1916,8 @@ const ALERT_CLS  = { Extreme: 'alert-extreme', Severe: 'alert-severe', Moderate:
 const alertIcon = sev => (sev === 'Minor' || !sev) ? ICON.info : ICON.alert;
 
 /* ── Alert sound & TTS ────────────────────────────────────── */
-const getSoundEnabled = () => localStorage.getItem('alertSound') === 'true';
-const getTtsEnabled   = () => localStorage.getItem('alertTts')   === 'true';
+const getSoundEnabled = () => localStorage.getItem('alertSound') !== 'false'; // default on
+const getTtsEnabled   = () => localStorage.getItem('alertTts')   !== 'false'; // default on
 const getBootSoundEnabled = () => localStorage.getItem('bootSound') !== 'false'; // default on
 // Piper length_scale — higher = slower/clearer. 1.15 (slightly slower than
 // the model's natural 1.0 pace) matches the server's own default; kept in

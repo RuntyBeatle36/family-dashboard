@@ -1206,6 +1206,13 @@ body.locked #lock-screen {
   overflow: hidden;
 }
 
+/* Short screens (e.g. a 7" 1024x600 panel): the rows already share the
+   height evenly, and a 90px floor made 5-6 weeks overflow into a scroll
+   bar. Each cell keeps its date plus what fits; the rest stays hidden. */
+@media (max-height: 820px) {
+  .cal-month-cell { min-height: 0; padding: 3px 5px; }
+}
+
 .cal-month-cell.other-month { opacity: 0.32; }
 /* Upcoming next-month days shown near month's end — still readable, just muted */
 .cal-month-cell.other-month.lookahead { opacity: 0.7; }
