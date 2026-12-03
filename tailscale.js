@@ -27,7 +27,9 @@ const CLI       = path.join(TS_DIR, 'tailscale');
 const DAEMON    = path.join(TS_DIR, 'tailscaled');
 const SOCKET    = path.join(TS_DIR, 'tailscaled.sock');
 const STATE_DIR = path.join(TS_DIR, 'state');
-const HOSTNAME  = 'family-dashboard';
+// Its name on the tailnet: 'glancebook', or 'family-dashboard' on units set
+// up before the rename (the family's phones already use that name)
+const HOSTNAME  = require('./names').TAILSCALE_HOSTNAME;
 const URL_RE    = /https:\/\/login\.tailscale\.com\/\S+/;
 
 const installed = () => fs.existsSync(CLI) && fs.existsSync(DAEMON);

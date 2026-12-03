@@ -182,7 +182,7 @@ function createRemote({ db, calendarRouter }) {
       const now = Date.now();
       fails.set(ip,  [...recentFails(ip),  now]);
       fails.set('*', [...recentFails('*'), now]);
-      return res.status(401).json({ error: "That code didn't work. Ask for the current family code." });
+      return res.status(401).json({ error: "That code didn't work. Ask for the current Phone Link code." });
     }
 
     fails.delete(ip);
@@ -218,7 +218,7 @@ function createRemote({ db, calendarRouter }) {
       const now = Date.now();
       fails.set(ip,  [...recentFails(ip),  now]);
       fails.set('*', [...recentFails('*'), now]);
-      return res.status(401).json({ error: 'That sign-in link has expired. Enter the family code.' });
+      return res.status(401).json({ error: 'That sign-in link has expired. Enter the Phone Link code.' });
     }
     startSession(res);
     res.json({ ok: true });

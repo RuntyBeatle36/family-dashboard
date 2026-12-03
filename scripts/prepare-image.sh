@@ -31,6 +31,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$REPO_DIR/scripts/names.sh"
 
 echo "== Prepare this Pi as a plug-and-play image template =="
 echo "This ERASES all dashboard data, Wi-Fi networks and the Tailscale"
@@ -52,7 +53,7 @@ if [ "$assume_yes" != 1 ]; then
 fi
 
 echo "-- Stopping the dashboard --"
-sudo systemctl stop dashboard.service
+sudo systemctl stop "$SERVICE"
 
 echo "-- Erasing dashboard data, turning first-run setup on --"
 # The app folder belongs to the app's own account (setup-app-account.sh)
@@ -62,7 +63,7 @@ sudo rm -rf "$REPO_DIR"/db/backups
 mkdir -p "$REPO_DIR/db"
 date -u +%FT%TZ | sudo -u "$APP_OWNER" tee "$REPO_DIR/db/first-run" >/dev/null
 rm -f "$HOME"/dashboard-backup-*.db "$HOME"/dashboard-reset-backup-*.db
-sudo sh -c 'rm -f /var/lib/family-dashboard/dashboard-reset-backup-*.db' # the app account's home
+sudo sh -c "rm -f $APP_HOME/dashboard-reset-backup-*.db" # the app account's home
 
 echo "-- Removing this Pi's Tailscale identity --"
 sudo rm -rf "$REPO_DIR/tailscale/state" "$REPO_DIR/tailscale/tailscaled.sock"
@@ -98,29 +99,29 @@ done
 # cloud-init's own copies of those files, and its logs
 if command -v cloud-init >/dev/null 2>&1; then sudo cloud-init clean --logs --seed >/dev/null 2>&1 || true; fi
 sudo rm -rf /var/lib/cloud/instances /var/lib/cloud/instance /var/lib/cloud/seed
-sudo sh -c 'rm -f /var/log/cloud-init*.log /var/log/family-dashboard-provision.log'
+sudo sh -c "rm -f /var/log/cloud-init*.log /var/log/$SLUG-provision.log"
 [ -d /etc/cloud ] && sudo touch /etc/cloud/cloud-init.disabled
 
 echo "-- Making each copy unique on first boot --"
-# family-dashboard-firstboot: new SSH host keys + a random per-device login
+# $SLUG-firstboot: new SSH host keys + a random per-device login
 # password (shown on that unit's screen in Debug Options ▸ Device Login)
-sudo install -o root -g root -m 755 "$REPO_DIR/system/family-dashboard-firstboot" /usr/local/sbin/family-dashboard-firstboot
-sudo tee /etc/systemd/system/family-dashboard-firstboot.service >/dev/null <<'UNIT'
+sudo install -o root -g root -m 755 "$REPO_DIR/system/glancebook-firstboot" "/usr/local/sbin/$SLUG-firstboot"
+sudo tee "/etc/systemd/system/$SLUG-firstboot.service" >/dev/null <<UNIT
 [Unit]
-Description=Family Dashboard: make this copy its own device (SSH keys, password)
-Before=ssh.service dashboard.service
+Description=GlanceBook: make this copy its own device (SSH keys, password)
+Before=ssh.service $SERVICE
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/family-dashboard-firstboot
+ExecStart=/usr/local/sbin/$SLUG-firstboot
 
 [Install]
 WantedBy=multi-user.target
 UNIT
-sudo systemctl enable family-dashboard-firstboot.service >/dev/null
+sudo systemctl enable "$SLUG-firstboot.service" >/dev/null
 sudo rm -f /etc/ssh/ssh_host_*
 rm -f "$HOME/.device-password"
-sudo rm -f /etc/family-dashboard/device-password
+sudo rm -f "$ETC_DIR/device-password"
 # An empty machine-id makes systemd generate a fresh one on next boot
 sudo truncate -s 0 /etc/machine-id
 sudo rm -f /var/lib/dbus/machine-id
@@ -149,7 +150,7 @@ sudo apt-get clean
 rm -f "$HOME/.bash_history" "$HOME/.xsession-errors" "$HOME/.sudo_as_admin_successful"
 # The pre-move app copy setup-app-account.sh keeps as a fallback, and
 # install caches (npm, browser)
-rm -rf "$HOME/family-dashboard.pre-move" "$HOME/.npm" "$HOME/.cache"
+rm -rf "$HOME/$SLUG.pre-move" "$HOME/.npm" "$HOME/.cache"
 history -c 2>/dev/null || true
 
 echo

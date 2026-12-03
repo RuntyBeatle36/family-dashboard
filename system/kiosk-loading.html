@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <!-- Kiosk loading screen: Chromium opens this local file first (see
      system/openbox-autostart), so the screen carries on from the boot
-     screen (system/plymouth/family-dashboard, same colours, logo and dots)
+     screen (system/plymouth/glancebook, same colours, logo and dots)
      instead of sitting white while the dashboard loads. It switches to the
      dashboard as soon as the server answers. -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="color-scheme" content="dark">
-<title>Family Dashboard</title>
+<title>GlanceBook</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; cursor: none; }
   body {
@@ -33,7 +33,7 @@
 </style>
 </head>
 <body>
-<img src="plymouth/family-dashboard/logo.png" alt="">
+<img src="plymouth/glancebook/logo.png" alt="">
 <div class="dots"><i></i><i></i><i></i></div>
 <p id="note">Starting up, this can take a minute…</p>
 <script>

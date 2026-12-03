@@ -1,6 +1,13 @@
-# Family Dashboard
+# GlanceBook
 
-A locally-hosted, wall-mounted family dashboard for Raspberry Pi. Serves a touch-friendly web app to the attached screen and any phone on your home WiFi. No cloud account, no internet dependency except an optional weather fetch.
+A locally-hosted, wall-mounted calendar and dashboard for Raspberry Pi. Serves a touch-friendly web app to the attached screen and any phone on your home WiFi. No cloud account, no internet dependency except an optional weather fetch.
+
+> **Names on older units.** GlanceBook was called Family Dashboard until
+> December 2026. Units set up before then keep their original internal
+> names: `/opt/family-dashboard`, the `fdash` account, `dashboard.service`,
+> `/etc/family-dashboard`, and `family-dashboard` on Tailscale. They still
+> get every update; the scripts and server detect which names a unit has
+> (`scripts/names.sh`, `names.js`). Paths below use the new names.
 
 ## Features
 
@@ -41,10 +48,10 @@ sudo reboot
 ```
 
 Assumes a fresh Raspberry Pi OS install (desktop + Openbox) logged in as a
-user named `user`, matching `system/dashboard.service`'s `User=`/
+user named `user`, matching `system/glancebook.service`'s `User=`/
 `WorkingDirectory=`. This installs Node.js, clones the repo to
-`~/family-dashboard`, installs Piper (TTS) + a default voice, sets up the
-`dashboard.service` systemd unit (auto-start on boot, auto-restart on
+`~/glancebook`, installs Piper (TTS) + a default voice, sets up the
+`glancebook.service` systemd unit (auto-start on boot, auto-restart on
 crash), installs the sudoers rule the in-app self-update flow needs (see
 below), sets up the Openbox kiosk autostart, and configures the GPU/display
 settings covered in the rest of this section. Idempotent — safe to re-run
@@ -63,33 +70,33 @@ hostname -I
 
 ### What it sets up, in more detail
 
-**Systemd service** (auto-start on boot) — `system/dashboard.service`,
+**Systemd service** (auto-start on boot) — `system/glancebook.service`,
 installed to `/etc/systemd/system/`. Enabled + started once during
 provisioning; every later `git pull` reinstalls it automatically only if
 its content actually changed.
 
-**Sudoers rule** — `system/dashboard-system-update.sudoers`, installed to
-`/etc/sudoers.d/dashboard-system-update`. Grants passwordless access to just
-two commands: `/usr/local/sbin/family-dashboard-apt` (a root-owned helper
+**Sudoers rule** — `system/glancebook.sudoers`, installed to
+`/etc/sudoers.d/glancebook`. Grants passwordless access to just
+two commands: `/usr/local/sbin/glancebook-apt` (a root-owned helper
 that installs Debian packages **by name only**, refusing apt options, paths
 and `.deb` files, which a bare `apt-get install -y *` rule would allow and
 which would amount to root) and ending the desktop session for Exit to
-Terminal. `dashboard.service` is deliberately not installable by the app
+Terminal. `glancebook.service` is deliberately not installable by the app
 (the app folder is app-writable), so service-file changes need
 `setup-app-account.sh` re-run by hand.
 
 **The app runs as its own account.** `scripts/setup-app-account.sh` (run by
-`provision-pi.sh`, or by hand as the desktop user) creates a `fdash` system
-account, moves the app to `/opt/family-dashboard` (leaving
-`~/family-dashboard` as a link), and installs the sudoers rule, polkit rule
-and service file scoped to `fdash` only, so the kiosk browser and anything
+`provision-pi.sh`, or by hand as the desktop user) creates a `glancebook` system
+account, moves the app to `/opt/glancebook` (leaving
+`~/glancebook` as a link), and installs the sudoers rule, polkit rule
+and service file scoped to `glancebook` only, so the kiosk browser and anything
 else running as the desktop login get none of these permissions. It checks
 the dashboard comes back and undoes everything if not. SSH is unchanged:
-`ssh user@family-dashboard` over Tailscale, or `ssh user@familydashboard.local`
+`ssh user@glancebook` over Tailscale, or `ssh user@glancebook.local`
 at home.
 **A Pi set up before this keeps the old, broader rule until
-`bash ~/family-dashboard/scripts/setup-app-account.sh` is run once, then
-`sudo bash /opt/family-dashboard/scripts/harden-pi.sh`.**
+`bash ~/glancebook/scripts/setup-app-account.sh` is run once, then
+`sudo bash /opt/glancebook/scripts/harden-pi.sh`.**
 
 **GPU acceleration** (Pi 4/5, 2GB+) — the dashboard leans on
 `backdrop-filter: blur()` (glass panels) and a full-screen animated canvas.
@@ -152,12 +159,12 @@ Sky Full. Everything stays changeable in Settings, including **📶 Wi-Fi**.
 It only appears in first-run mode (`db/first-run`), which is turned on by a
 fresh `provision-pi.sh` install, `prepare-image.sh`, or **Settings ▸ Reset**
 (an Advanced setting; tap the version number at the bottom of Settings 7
-times to show it). Reset erases events, to-dos, bulletin, settings, the family code and
+times to show it). Reset erases events, to-dos, bulletin, settings, the Phone Link code and
 the Tailscale connection (optionally saved Wi-Fi too), keeping a backup copy
 in the home folder. Updating an existing dashboard never triggers it.
 
 Wi-Fi and time-zone changes use NetworkManager / timedatectl, allowed for
-the dashboard's account by `system/50-family-dashboard.rules` (polkit), which
+the dashboard's account by `system/50-glancebook.rules` (polkit), which
 `setup-app-account.sh` installs. A Pi set up before this needs that script
 run once for Settings ▸ Wi-Fi to work.
 
@@ -183,12 +190,12 @@ its own unique device. No keyboard, SSH or network setup needed.
    sudo-for-everything rule Raspberry Pi Imager adds for `user`.
 3. **Copy the card to an image file** on Windows with
    [Win32 Disk Imager](https://sourceforge.net/projects/win32diskimager/):
-   choose a file name like `family-dashboard.img`, then **Read**.
+   choose a file name like `glancebook.img`, then **Read**.
 4. **Shrink it** (and make it fill any card size on first boot) with
    [PiShrink](https://github.com/Drewsif/PiShrink) in WSL Ubuntu:
    ```bash
    wget https://raw.githubusercontent.com/Drewsif/PiShrink/master/pishrink.sh
-   sudo bash pishrink.sh -z /mnt/c/path/to/family-dashboard.img
+   sudo bash pishrink.sh -z /mnt/c/path/to/glancebook.img
    ```
 5. **Write new cards** with Raspberry Pi Imager: *Choose OS ▸ Use custom* ▸
    the `.img.gz`. **Skip** Imager's "OS customisation" (it would overwrite
@@ -197,7 +204,7 @@ its own unique device. No keyboard, SSH or network setup needed.
 
 ## Remote access
 
-Family members can view, add and edit **calendar events only** from
+People can view, add and edit **calendar events only** from
 anywhere: they scan a QR code or open a link, with no app or account. You
 get SSH to the Pi from anywhere too.
 
@@ -208,7 +215,7 @@ phone, and each step advances by itself once it's done on the phone:
 
 1. **Connect this dashboard.** Scan, then sign in to Tailscale with a
    Google, Apple or Microsoft account (creates a free account; one time).
-2. **Turn on Phone Link.** Creates the family code and the public link.
+2. **Turn on Phone Link.** Creates the Phone Link code and the public link.
    The first time, Tailscale asks once to allow public links.
 3. *(Optional, shown afterwards)* **Never sign in again.** Turn off
    Tailscale's key expiry for the Pi. If skipped, Tailscale signs the Pi out
@@ -216,7 +223,7 @@ phone, and each step advances by itself once it's done on the phone:
    before (and if the link is ever paused), and tapping it walks through the
    two-tap re-sign-in.
 
-Then the screen shows a QR code family members scan (it signs them straight
+Then the screen shows a QR code people scan (it signs them straight
 in), the link to copy/share, and the code (e.g. `K7QM-4XPD`). *Make a new
 code* signs everyone out; *Turn off Phone Link* takes it down.
 
@@ -229,7 +236,7 @@ step-by-step pictures for iPhone and Android. iPhone home-screen apps don't
 share Safari's sign-in, so a signed-in iPhone gets a one-time **home-screen
 pass** in its page address (and manifest `start_url`); the icon's first
 launch trades it for its own session. Passes are single-use, last 30 days,
-and a new family code cancels them.
+and a new Phone Link code cancels them.
 
 How it works:
 
@@ -240,14 +247,14 @@ How it works:
   root, no extra system service.
 - **The public link only reaches the calendar.** Funnel points at a second,
   localhost-only server (`remote.js`, port 3001) that serves just the calendar
-  page and `/api/calendar`, behind the family code. The main dashboard (port
+  page and `/api/calendar`, behind the Phone Link code. The main dashboard (port
   3000: settings, updates, Exit to Terminal) is never reachable from the
   internet. Wrong codes are throttled (5 per device, 30 overall, per 15 minutes).
 - **SSH from anywhere:** install Tailscale on your laptop/phone, sign in to the
-  same account, then `ssh user@family-dashboard`. Port 22 reaches the Pi's
+  same account, then `ssh user@glancebook`. Port 22 reaches the Pi's
   normal SSH server (key login once `harden-pi.sh` has turned passwords off);
   Tailscale SSH is deliberately off, since it could only sign in as the app
-  account. The dashboard is also at `http://family-dashboard:3000` from your
+  account. The dashboard is also at `http://glancebook:3000` from your
   Tailscale devices.
 - Turning Phone Link off (Settings ▸ Phone Link) deletes the code, signs everyone out,
   and takes the public link down.
@@ -267,7 +274,7 @@ network with SSH and a NOPASSWD sudoers rule: enables the `ufw` firewall
 updates, hardens `sshd_config` (no root login, no empty passwords, and disables
 SSH password login — but *only* once it finds a key already in
 `~/.ssh/authorized_keys`, so it can never lock you out), re-validates the
-`dashboard-system-update` sudoers rule against the repo's copy, and fixes a
+app's sudoers rule against the repo's copy, and fixes a
 few file permissions. Idempotent, safe to re-run any time.
 
 It never restricts outbound traffic (GitHub/apt/Piper keep working) and
@@ -282,11 +289,11 @@ watch happen, not have run silently in the background.
 Alert Read-Aloud uses [Piper](https://github.com/rhasspy/piper) for local,
 offline TTS — installed by `scripts/provision-pi.sh` into `piper/` inside
 the repo (not via `packages.txt`, since it's a standalone binary + voice
-model rather than an apt package). `system/dashboard.service` points
+model rather than an apt package). `system/glancebook.service` points
 `PIPER_BIN` at that exact path via `Environment=`, since a systemd
 service's default `PATH` doesn't include it:
 
-- `PIPER_BIN` (env var, default `piper` i.e. must be on `PATH` if unset — overridden to `piper/piper` by `dashboard.service`) — path to the binary
+- `PIPER_BIN` (env var, default `piper` i.e. must be on `PATH` if unset — overridden to `piper/piper` by `glancebook.service`) — path to the binary
 - `PIPER_MODEL` (env var, default `piper/en_US-lessac-medium.onnx`) — path to the voice model
 - `PIPER_LENGTH_SCALE` (env var, default `1.15`) — server-wide default speech rate; higher is slower/clearer, lower is faster. Overridden per-request by the **Speech Rate** slider in Settings ▸ Weather & Alerts (**Reading speed**), which lets you A/B test on the Pi's actual speaker via the **Test Reading Speed** button — no redeploy needed.
 
@@ -314,10 +321,10 @@ Every time the dashboard starts (each update, restart and reboot) it saves a
 copy of all its data to `db/backups/dashboard-YYYYMMDD-HHMMSS.db`, keeping
 the newest 14. To restore one, use **Settings ▸ Backups** (an Advanced
 setting): it lists each backup with what's in it, and Restore (two taps)
-brings back the events, to-dos and bulletin posts. Settings and the family
+brings back the events, to-dos and bulletin posts. Settings and the Phone Link
 code are left alone, and the current data is backed up first, so a restore
 can be undone. **Reset for a New Owner** and `prepare-image.sh`
-delete these backups, since they hold the family's data.
+delete these backups, since they hold everyone's data.
 
 ---
 
@@ -351,9 +358,9 @@ Graphics.
 To update manually from a terminal instead:
 
 ```bash
-cd ~/family-dashboard
+cd ~/glancebook
 git pull
 npm install --omit=dev
 bash scripts/system-update.sh
-sudo systemctl restart dashboard.service
+sudo systemctl restart glancebook.service
 ```

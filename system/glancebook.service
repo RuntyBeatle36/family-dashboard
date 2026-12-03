@@ -1,8 +1,9 @@
-# /etc/systemd/system/dashboard.service
+# /etc/systemd/system/glancebook.service (dashboard.service on units set up
+# before the rename, see scripts/names.sh)
 # A template: scripts/setup-app-account.sh fills in @APP_USER@ / @APP_DIR@
 # and installs it. The app runs as its own account, not the desktop login.
 [Unit]
-Description=Family Dashboard
+Description=GlanceBook
 After=network.target
 
 [Service]

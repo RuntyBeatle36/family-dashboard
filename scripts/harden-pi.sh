@@ -36,13 +36,14 @@ fi
 REAL_USER="${SUDO_USER:-user}"
 REAL_HOME="$(getent passwd "$REAL_USER" | cut -d: -f6)"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$REPO_DIR/scripts/names.sh"
 AUTH_KEYS="$REAL_HOME/.ssh/authorized_keys"
 
 pass() { echo "  [ok]   $1"; }
 act()  { echo "  [fix]  $1"; }
 warn() { echo "  [warn] $1"; }
 
-echo "== Family Dashboard: Pi security check-up =="
+echo "== GlanceBook: Pi security check-up =="
 echo "Account: $REAL_USER  Home: $REAL_HOME  Repo: $REPO_DIR"
 echo
 
@@ -56,7 +57,7 @@ if ! command -v ufw >/dev/null 2>&1; then
   apt-get install -y ufw >/dev/null
 fi
 ufw allow OpenSSH >/dev/null 2>&1 || ufw allow 22/tcp >/dev/null 2>&1
-ufw allow 3000/tcp comment 'Family Dashboard' >/dev/null 2>&1
+ufw allow 3000/tcp comment 'GlanceBook' >/dev/null 2>&1
 if ufw status | grep -q "Status: active"; then
   pass "ufw already active"
 else
@@ -88,8 +89,8 @@ if [ -f "$SSHD_CONFIG" ]; then
   # by Raspberry Pi Imager) overrides anything set in sshd_config itself.
   # Ours is 00-, read before any of those.
   DROPIN_DIR=/etc/ssh/sshd_config.d
-  DROPIN="$DROPIN_DIR/00-family-dashboard.conf"
-  [ -d "$DROPIN_DIR" ] && echo "# Written by family-dashboard scripts/harden-pi.sh" > "$DROPIN"
+  DROPIN="$DROPIN_DIR/00-$SLUG.conf"
+  [ -d "$DROPIN_DIR" ] && echo "# Written by GlanceBook scripts/harden-pi.sh" > "$DROPIN"
 
   set_sshd_opt() { # $1=directive $2=value — replaces an existing (even commented-out) line, else appends
     if grep -qE "^[#[:space:]]*$1[[:space:]]" "$SSHD_CONFIG"; then
@@ -189,7 +190,7 @@ echo
 # The dashboard app itself runs with a NOPASSWD sudoers rule (so the in-app
 # self-update flow and "Exit to Terminal" don't need a password nobody's
 # there to type) — the one thing worth policing here is that it stays
-# exactly as narrow as system/dashboard-system-update.sudoers defines, and
+# exactly as narrow as system/glancebook.sudoers defines, and
 # that no *other* sudoers drop-in has quietly granted something broader.
 echo "-- Sudoers --"
 for f in /etc/sudoers.d/*; do
@@ -204,8 +205,8 @@ for f in /etc/sudoers.d/*; do
   fi
 done
 
-APT_HELPER_SRC="$REPO_DIR/system/family-dashboard-apt"
-APT_HELPER_DEST=/usr/local/sbin/family-dashboard-apt
+APT_HELPER_SRC="$REPO_DIR/system/glancebook-apt"
+APT_HELPER_DEST="$APT_HELPER"
 if [ -f "$APT_HELPER_SRC" ]; then
   if cmp -s "$APT_HELPER_SRC" "$APT_HELPER_DEST" && [ "$(stat -c '%U:%a' "$APT_HELPER_DEST")" = "root:755" ]; then
     pass "package helper matches the repo and is root-owned"
@@ -215,16 +216,16 @@ if [ -f "$APT_HELPER_SRC" ]; then
   fi
 fi
 
-DASH_SUDOERS_SRC="$REPO_DIR/system/dashboard-system-update.sudoers"
-DASH_SUDOERS_DEST=/etc/sudoers.d/dashboard-system-update
-APP_USER="$(systemctl show -p User --value dashboard.service 2>/dev/null)"
+DASH_SUDOERS_SRC="$REPO_DIR/system/glancebook.sudoers"
+DASH_SUDOERS_DEST="$SUDOERS_FILE"
+RUNS_AS="$(systemctl show -p User --value "$SERVICE" 2>/dev/null)"
 if [ -f "$DASH_SUDOERS_SRC" ]; then
-  if [ "$APP_USER" != "fdash" ]; then
+  if [ "$RUNS_AS" != "$APP_USER" ]; then
     # The rule is written for the app's own account; installing it before the
     # move would take the permissions away from the account still running it.
-    warn "The dashboard still runs as '${APP_USER:-?}'. Run scripts/setup-app-account.sh first (as the desktop user), then this again."
+    warn "The dashboard still runs as '${RUNS_AS:-?}'. Run scripts/setup-app-account.sh first (as the desktop user), then this again."
   else
-    WANT="$(sed -e "s#@APP_USER@#fdash#g" "$DASH_SUDOERS_SRC")"
+    WANT="$(sed -e "s#@APP_USER@#$APP_USER#g" -e "s#@APT_HELPER@#$APT_HELPER#g" "$DASH_SUDOERS_SRC")"
     if [ -f "$DASH_SUDOERS_DEST" ] && [ "$WANT" = "$(cat "$DASH_SUDOERS_DEST")" ]; then
       pass "dashboard sudoers rule matches the repo (the app account only; package helper + ending the desktop session)"
     else
@@ -254,7 +255,7 @@ check_perm() { # $1=path $2=wanted-mode $3=label
   fi
 }
 check_perm "$DASH_SUDOERS_DEST"                       440 "dashboard sudoers rule"
-check_perm /etc/systemd/system/dashboard.service      644 "dashboard.service"
+check_perm "$SERVICE_FILE"                            644 "$SERVICE"
 check_perm "$REAL_HOME/.ssh"                          700 "~/.ssh"
 check_perm "$AUTH_KEYS"                                600 "authorized_keys"
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-time bootstrap for a FRESH Raspberry Pi OS install — takes it from a
-# blank OS to a fully working, auto-starting Family Dashboard kiosk.
+# blank OS to a fully working, auto-starting GlanceBook kiosk.
 #
 # Run this by hand, once, when setting up a new Pi:
 #   bash scripts/provision-pi.sh
@@ -19,17 +19,18 @@
 #
 # Assumes Raspberry Pi OS (Debian/apt-based) with the desktop + Openbox
 # environment, matching how the currently-deployed Pi is actually set up
-# (see system/dashboard.service, system/openbox-autostart) — not the older
+# (see system/glancebook.service, system/openbox-autostart) — not the older
 # LightDM/chromium-browser instructions previously in the README.
 
 set -uo pipefail
 
 REPO_URL="https://github.com/RuntyBeatle36/family-dashboard.git"
-REPO_DIR="$HOME/family-dashboard"
+REPO_DIR="$HOME/glancebook"
+[ -d "$HOME/family-dashboard/.git" ] && REPO_DIR="$HOME/family-dashboard"   # set up before the rename
 PIPER_RELEASE="2023.11.14-2"
 PIPER_VOICE_BASE="https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium"
 
-echo "== Family Dashboard: provisioning this Pi =="
+echo "== GlanceBook: provisioning this Pi =="
 echo
 
 # ── 1. Node.js (v22.5+ required — node:sqlite doesn't exist before that) ──
@@ -121,7 +122,7 @@ if ! grep -qsE 'startx|family-dashboard wayland kiosk' "$HOME/.bash_profile" "$H
   fi
   cat >> "$PROFILE_FILE" <<'EOF'
 
-# Family Dashboard kiosk: start the desktop on the touchscreen's console
+# GlanceBook kiosk: start the desktop on the touchscreen's console
 if [ -z "$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ]; then
   startx
 fi
@@ -138,9 +139,10 @@ bash "$REPO_DIR/scripts/boot-splash.sh" || echo "!! Boot screen setup failed, co
 
 # Kiosk browser policy: no "Save password?" (e.g. after typing the Wi-Fi
 # password in the setup guide), autofill, translate or sign-in pop-ups
-if ! cmp -s "$REPO_DIR/system/chromium-policy.json" /etc/chromium/policies/managed/family-dashboard.json; then
+if ! cmp -s "$REPO_DIR/system/chromium-policy.json" /etc/chromium/policies/managed/glancebook.json; then
   echo "-- Installing the kiosk browser policy --"
-  sudo install -D -m 644 "$REPO_DIR/system/chromium-policy.json" /etc/chromium/policies/managed/family-dashboard.json
+  sudo install -D -m 644 "$REPO_DIR/system/chromium-policy.json" /etc/chromium/policies/managed/glancebook.json
+  sudo rm -f /etc/chromium/policies/managed/family-dashboard.json   # pre-rename copy
 fi
 
 # ── 6. System packages + kiosk autostart ────────────────────────────
@@ -151,8 +153,8 @@ fi
 bash "$REPO_DIR/scripts/system-update.sh"
 
 # ── 6b. The app's own account, the system pieces, and the service ───
-# Moves the app to /opt/family-dashboard under the `fdash` account and
-# installs the package helper, sudoers/polkit rules and dashboard.service
+# Moves the app to /opt/glancebook under the `glancebook` account and
+# installs the package helper, sudoers/polkit rules and glancebook.service
 # for it, then starts it (undoing everything if it doesn't come up).
 bash "$REPO_DIR/scripts/setup-app-account.sh"
 

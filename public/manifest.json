@@ -1,7 +1,7 @@
 {
-  "name": "Family Dashboard",
+  "name": "GlanceBook",
   "short_name": "Dashboard",
-  "description": "Family wall dashboard — grocery, bulletin, events, weather",
+  "description": "Wall calendar and dashboard: events, to-dos, bulletin, weather",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0f1117",

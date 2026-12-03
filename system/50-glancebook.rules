@@ -1,8 +1,9 @@
-// /etc/polkit-1/rules.d/50-family-dashboard.rules
+// /etc/polkit-1/rules.d/50-glancebook.rules (50-family-dashboard.rules on
+// units set up before the rename, see scripts/names.sh)
 //
 // A template: scripts/setup-app-account.sh fills in @APP_USER@.
 //
-// Lets the dashboard service (its own account, see system/dashboard.service)
+// Lets the dashboard service (its own account, see system/glancebook.service)
 // change Wi-Fi and the time zone from the setup guide / Settings, without
 // sudo. A systemd service has no desktop login session, so polkit's default
 // "active local user" allowances don't apply to it — this grants exactly

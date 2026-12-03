@@ -12,23 +12,23 @@
 # used for setup (and Imager's setup files on the boot partition) and
 # reboots into the first-run setup guide, ready for its new owner. If
 # provisioning fails (e.g. no Wi-Fi yet), it tries again on every boot.
-# Progress: /var/log/family-dashboard-provision.log (cleared at the end)
+# Progress: /var/log/glancebook-provision.log (cleared at the end)
 set -u
 
 DESKTOP_USER=user
-SELF=/usr/local/sbin/family-dashboard-provision  # copy off the boot partition, which gets cleaned
+SELF=/usr/local/sbin/glancebook-provision  # copy off the boot partition, which gets cleaned
 SSH_OFF=1   # 1: turn SSH off for the new owner; 0: keep it (per-device random password)
-UNIT=/etc/systemd/system/family-dashboard-provision.service
-LOG=/var/log/family-dashboard-provision.log
+UNIT=/etc/systemd/system/glancebook-provision.service
+LOG=/var/log/glancebook-provision.log
 PROVISION_URL=https://raw.githubusercontent.com/RuntyBeatle36/family-dashboard/main/scripts/provision-pi.sh
-APT_WAIT=/etc/apt/apt.conf.d/90family-dashboard-lock-wait
+APT_WAIT=/etc/apt/apt.conf.d/90glancebook-lock-wait
 
 if [ "${1:-}" != run ]; then
   # Called by cloud-init: install and start the service, don't block boot
   install -m 755 "$0" "$SELF"
   cat > "$UNIT" <<EOF
 [Unit]
-Description=Family Dashboard first-boot provisioning
+Description=GlanceBook first-boot provisioning
 Wants=network-online.target
 After=network-online.target cloud-final.service
 
@@ -43,12 +43,12 @@ TimeoutStartSec=infinity
 WantedBy=multi-user.target
 EOF
   systemctl daemon-reload
-  systemctl enable family-dashboard-provision.service
-  systemctl start --no-block family-dashboard-provision.service
+  systemctl enable glancebook-provision.service
+  systemctl start --no-block glancebook-provision.service
   exit 0
 fi
 
-echo "== $(date) family-dashboard first-boot provisioning =="
+echo "== $(date) GlanceBook first-boot provisioning =="
 
 # First boot: apt may be busy (daily updates), so wait for its lock
 echo 'DPkg::Lock::Timeout "900";' > "$APT_WAIT"
@@ -72,12 +72,12 @@ done
 rm -f "$APT_WAIT"
 if [ "$ok" = 1 ]; then
   echo "== provisioning done; erasing setup Wi-Fi and preparing for the new owner =="
-  systemctl disable family-dashboard-provision.service
+  systemctl disable glancebook-provision.service
   rm -f "$UNIT"
   systemctl daemon-reload
   flags="--yes --reboot"; [ "$SSH_OFF" = 1 ] && flags="$flags --ssh-off"
   # Ends by rebooting into the setup guide (Wi-Fi first)
-  runuser -l "$DESKTOP_USER" -c "bash /opt/family-dashboard/scripts/prepare-image.sh $flags" && exit 0
+  runuser -l "$DESKTOP_USER" -c "bash /opt/glancebook/scripts/prepare-image.sh $flags" && exit 0
   echo "!! prepare-image.sh failed; rebooting anyway"
   systemctl reboot
 else

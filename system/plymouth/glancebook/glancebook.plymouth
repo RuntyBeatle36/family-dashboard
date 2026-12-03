@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=glancebook
+Description=GlanceBook boot screen
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/glancebook
+ScriptFile=/usr/share/plymouth/themes/glancebook/glancebook.script

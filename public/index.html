@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0f1117" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Family Dashboard" />
+  <meta name="apple-mobile-web-app-title" content="GlanceBook" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" href="/icons/icon-192.svg" />
   <!-- Loading cover: painted before anything else, so the kiosk shows the
@@ -44,7 +44,7 @@
       if (l.sheet) on(); else { l.addEventListener('load', on); l.addEventListener('error', on); }
     });
   </script>
-  <title>Family Dashboard</title>
+  <title>GlanceBook</title>
 </head>
 <body>
 <div id="boot-cover" aria-hidden="true"><img src="/boot-logo.png" alt=""><div class="dots"><i></i><i></i><i></i></div></div>
@@ -189,7 +189,7 @@
 
     <section class="card" id="bulletin-card">
       <h2 class="card-title"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z"/></svg> Bulletin</h2>
-      <p class="card-subtitle">Post notes for the whole family to see on any device</p>
+      <p class="card-subtitle">Post notes for everyone to see on any device</p>
       <form id="bulletin-form" class="input-col">
         <input id="bulletin-author" type="text" placeholder="Your name (optional)" maxlength="40" autocomplete="off" />
         <textarea id="bulletin-msg" placeholder="Post a note..." maxlength="300" rows="2"></textarea>
@@ -607,13 +607,13 @@
             <div class="family-hero-top">
               <span class="settings-tile family-hero-tile"><svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17.5" cy="9.5" r="2.5"/><path d="M16 14.6a5 5 0 0 1 6 4.9"/></svg></span>
               <div>
-                <div class="settings-section-title">The family calendar, on everyone's phone</div>
+                <div class="settings-section-title">The calendar, on everyone's phone</div>
                 <span class="family-status" id="family-status">Checking…</span>
               </div>
             </div>
             <ul class="family-points">
               <li>See, add and change events from anywhere, at home or away.</li>
-              <li>Nothing to install and no accounts for family members. They scan a code once.</li>
+              <li>Nothing to install and no accounts to make. Everyone scans a code once.</li>
               <li>Only the calendar can be reached. Everything else stays on this dashboard.</li>
             </ul>
             <button class="btn btn-accent" id="remote-open-btn" type="button">Set Up Phone Link</button>
@@ -683,7 +683,7 @@
               <button class="theme-opt" data-val="testing">Testing</button>
             </div>
             <p class="settings-desc">Stable gets updates once they've been released. Testing gets every change
-              as soon as it's made, for trying things out first. Family dashboards belong on Stable.</p>
+              as soon as it's made, for trying things out first. A dashboard in everyday use belongs on Stable.</p>
           </div>
         </div>
 
@@ -692,7 +692,7 @@
           <div class="settings-section">
             <p class="settings-desc">A copy of the data is saved every time the dashboard starts (updates, restarts,
               power cuts), keeping the newest 14. Restoring brings back the events, to-dos and bulletin posts
-              from that moment. Settings and the family code stay as they are, and what's there now is saved
+              from that moment. Settings and the Phone Link code stay as they are, and what's there now is saved
               first, so a restore can be undone.</p>
           </div>
           <div class="backup-list" id="backup-list"></div>
@@ -702,7 +702,7 @@
         <div class="settings-pane" data-pane="reset" data-title="Reset">
           <div class="settings-section" id="reset-section" hidden>
             <div class="settings-section-title">Reset for a New Owner</div>
-            <p class="settings-desc">Erases all events, to-dos, bulletin posts, settings, the family code and
+            <p class="settings-desc">Erases all events, to-dos, bulletin posts, settings, the Phone Link code and
               the Tailscale connection, then starts the setup guide again. Use this before giving the
               dashboard to someone else.</p>
             <button class="btn btn-danger-outline btn-sm" id="reset-open-btn">Reset…</button>
@@ -750,7 +750,7 @@
         <ul class="settings-desc reset-list">
           <li>All calendar events, to-dos and bulletin posts</li>
           <li>All settings (location, display, alerts…)</li>
-          <li>The family code and Phone Link</li>
+          <li>The Phone Link code and Phone Link</li>
           <li>The Tailscale connection</li>
         </ul>
       </div>

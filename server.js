@@ -1,6 +1,7 @@
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
+const NAMES = require('./names'); // folder/account names on this unit (old or new)
 const os = require('os');
 const { execFile, execFileSync } = require('child_process');
 const { DatabaseSync } = require('node:sqlite');
@@ -133,7 +134,7 @@ app.use(express.json());
 // The boot screen's logo, also shown by the page's own loading cover
 // (public/index.html) so the boot screen and the page look the same
 app.get('/boot-logo.png', (req, res) =>
-  res.sendFile(path.join(__dirname, 'system/plymouth/family-dashboard/logo.png')));
+  res.sendFile(path.join(__dirname, 'system/plymouth/glancebook/logo.png')));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ── Prepared statements ──────────────────────────────────────────
@@ -553,7 +554,7 @@ app.get('/api/version', (req, res) => {
 
 // ── Self-update ───────────────────────────────────────────────
 // Requires the systemd unit to be Restart=always (not the default
-// on-failure) — see dashboard.service. A clean process.exit(0) after a
+// on-failure) — see glancebook.service. A clean process.exit(0) after a
 // successful pull is not a "failure" as far as systemd is concerned, so
 // on-failure would just leave the dashboard off until someone noticed.
 const execFileP = require('util').promisify(execFile);
@@ -785,7 +786,9 @@ const remoteAccess = createRemote({ db, calendarRouter: calendar });
 
 app.get('/api/remote/status', async (req, res) => {
   // appUser: the account Tailscale SSH signs in as (the one this server runs as)
-  res.json({ code: remoteAccess.code(), tailscale: await tailscale.status(), appUser: os.userInfo().username });
+  // hostname: this unit's Tailscale name (older units keep 'family-dashboard')
+  res.json({ code: remoteAccess.code(), tailscale: await tailscale.status(), appUser: os.userInfo().username,
+             hostname: NAMES.TAILSCALE_HOSTNAME });
 });
 
 // Turns remote access on (first time) or replaces the code, signing out
@@ -947,15 +950,15 @@ app.post('/api/setup/reset', async (req, res) => {
 });
 
 // Per-device login password (set on a plug-and-play unit's first boot by
-// system/family-dashboard-firstboot). Answered only for the unit's own
+// system/glancebook-firstboot). Answered only for the unit's own
 // screen — loopback requests — never for other devices on the network.
 // (The owner's own Tailscale devices also arrive via loopback in
 // userspace mode, which is fine: that's the owner.)
 // The password belongs to the desktop login (`user`), not the app's own
-// account (`fdash`, what this server runs as), which can't sign in at all.
+// account (`glancebook`, or `fdash` on older units; what this server runs as), which can't sign in at all.
 function loginUser() {
   try {
-    return fs.readFileSync('/etc/family-dashboard/desktop-user', 'utf8').trim() || os.userInfo().username;
+    return fs.readFileSync(path.join(NAMES.ETC_DIR, 'desktop-user'), 'utf8').trim() || os.userInfo().username;
   } catch {
     return os.userInfo().username;
   }
@@ -968,7 +971,7 @@ app.get('/api/device/password', (req, res) => {
   }
   try {
     // Units set up before the app had its own account keep it in ~/.device-password
-    const file = ['/etc/family-dashboard/device-password', path.join(os.homedir(), '.device-password')]
+    const file = [path.join(NAMES.ETC_DIR, 'device-password'), path.join(os.homedir(), '.device-password')]
       .find(f => fs.existsSync(f));
     const pw = fs.readFileSync(file, 'utf8').trim();
     res.json({ user: loginUser(), password: pw || null });
@@ -981,5 +984,5 @@ remoteAccess.listen();
 tailscale.startDaemon();
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Family Dashboard running at http://0.0.0.0:${PORT}`);
+  console.log(`GlanceBook running at http://0.0.0.0:${PORT}`);
 });

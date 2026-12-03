@@ -40,7 +40,7 @@ xsetroot -solid '#070b16'
 # otherwise sit white while it starts. Straight to the dashboard if the
 # file isn't readable.
 START=http://localhost:3000
-for d in /opt/family-dashboard "$HOME/family-dashboard"; do
+for d in /opt/glancebook /opt/family-dashboard "$HOME/glancebook" "$HOME/family-dashboard"; do
   if [ -r "$d/system/kiosk-loading.html" ]; then START="file://$d/system/kiosk-loading.html"; break; fi
 done
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Runs the dashboard server under its own account (`fdash`) instead of the
+# Runs the dashboard server under its own account (`glancebook`; `fdash` on
+# units set up before the rename, see scripts/names.sh) instead of the
 # desktop login (`user`), and installs the system pieces it needs. Run by
 # hand, as the desktop user (it asks for your password for sudo):
 #
-#   bash ~/family-dashboard/scripts/setup-app-account.sh
+#   bash ~/glancebook/scripts/setup-app-account.sh
 #
 # Why: the server needs a few passwordless system permissions (install
 # listed packages, Wi-Fi and time zone, Exit to Terminal). Granted to
@@ -12,35 +13,32 @@
 # they don't.
 #
 # What it does (each step is skipped if already done, so re-running is safe):
-#   1. creates the `fdash` system account (no password; can't log in with one)
-#   2. moves the app from ~/family-dashboard to /opt/family-dashboard, owned
-#      by fdash, leaving ~/family-dashboard as a link to it
+#   1. creates the app's system account (no password; can't log in with one)
+#   2. moves the app from ~/glancebook to /opt/glancebook, owned by the app
+#      account, leaving ~/glancebook as a link to it
 #   3. moves the per-device password (plug-and-play units) to
-#      /etc/family-dashboard/device-password, readable by fdash only
+#      /etc/glancebook/device-password, readable by the app account only
 #   4. installs the package helper, sudoers rule, polkit rule and service
-#      file, all scoped to fdash
+#      file, all scoped to the app account
 #   5. starts the dashboard and checks it answers. If it doesn't within a
 #      minute, everything above is undone and the old setup is restarted.
 #
-# SSH as `user` is unchanged, at home and over Tailscale (ssh user@family-dashboard).
+# SSH as `user` is unchanged, at home and over Tailscale (ssh user@glancebook).
 
 set -euo pipefail
 
-APP_USER=fdash
-APP_DIR=/opt/family-dashboard
-APP_HOME=/var/lib/family-dashboard
-ETC_DIR=/etc/family-dashboard
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+. "$SRC_DIR/scripts/names.sh"   # APP_USER, APP_DIR, APP_HOME, ETC_DIR, SERVICE, ...
 DESKTOP_USER="$(id -un)"
 DESKTOP_HOME="$HOME"
-LINK="$DESKTOP_HOME/family-dashboard"
+LINK="$DESKTOP_HOME/$SLUG"
 ROLLBACK="$(mktemp -d)"
 
 die() { echo "!! $*" >&2; exit 1; }
 [ "$DESKTOP_USER" != root ] || die "Run this as the desktop user (not with sudo); it asks for the password itself."
 [ "$DESKTOP_USER" != "$APP_USER" ] || die "Run this as the desktop user, not as $APP_USER."
 
-echo "== Family Dashboard: run the app under its own account =="
+echo "== GlanceBook: run the app under its own account =="
 echo "Desktop account: $DESKTOP_USER   App account: $APP_USER   App folder: $APP_DIR"
 echo
 # `sudo true`, not `sudo -v`: -v asks for a password whenever any of the
@@ -48,12 +46,11 @@ echo
 sudo true || die "This needs your password for sudo."
 
 render() { # system file from the repo, with the app account / folder filled in
-  sed -e "s#@APP_USER@#$APP_USER#g" -e "s#@APP_DIR@#$APP_DIR#g" -e "s#@DESKTOP_USER@#$DESKTOP_USER#g" "$1"
+  sed -e "s#@APP_USER@#$APP_USER#g" -e "s#@APP_DIR@#$APP_DIR#g" -e "s#@DESKTOP_USER@#$DESKTOP_USER#g"       -e "s#@APT_HELPER@#$APT_HELPER#g" "$1"
 }
 
 # Keep copies of what's installed now, to put back if this fails
-for f in /etc/systemd/system/dashboard.service /etc/sudoers.d/dashboard-system-update \
-         /etc/polkit-1/rules.d/50-family-dashboard.rules /usr/local/sbin/family-dashboard-apt; do
+for f in "$SERVICE_FILE" "$SUDOERS_FILE" "$POLKIT_FILE" "$APT_HELPER"; do
   if sudo test -f "$f"; then sudo cp -a "$f" "$ROLLBACK/$(basename "$f")"; fi
 done
 MOVED=0
@@ -61,9 +58,8 @@ MOVED=0
 rollback() {
   echo
   echo "!! The dashboard didn't come back. Putting the previous setup back."
-  sudo systemctl stop dashboard.service 2>/dev/null || true
-  for f in /etc/systemd/system/dashboard.service /etc/sudoers.d/dashboard-system-update \
-           /etc/polkit-1/rules.d/50-family-dashboard.rules /usr/local/sbin/family-dashboard-apt; do
+  sudo systemctl stop "$SERVICE" 2>/dev/null || true
+  for f in "$SERVICE_FILE" "$SUDOERS_FILE" "$POLKIT_FILE" "$APT_HELPER"; do
     if [ -f "$ROLLBACK/$(basename "$f")" ]; then sudo cp -a "$ROLLBACK/$(basename "$f")" "$f"; fi
   done
   if [ "$MOVED" = 1 ]; then
@@ -74,7 +70,7 @@ rollback() {
     sudo rm -rf "$APP_DIR" # a copy; the original was never changed
   fi
   sudo systemctl daemon-reload
-  sudo systemctl start dashboard.service || true
+  sudo systemctl start "$SERVICE" || true
   echo "!! Back to the previous setup. Nothing was lost. Check: journalctl -u dashboard -n 50"
   exit 1
 }
@@ -83,7 +79,7 @@ rollback() {
 if ! id "$APP_USER" >/dev/null 2>&1; then
   echo "-- Creating the $APP_USER account --"
   sudo useradd --system --create-home --home-dir "$APP_HOME" --shell /bin/bash \
-    --comment "Family Dashboard app" "$APP_USER"
+    --comment "GlanceBook app" "$APP_USER"
 fi
 sudo passwd -l "$APP_USER" >/dev/null # no password logins, ever
 
@@ -91,7 +87,7 @@ sudo passwd -l "$APP_USER" >/dev/null # no password logins, ever
 if [ "$SRC_DIR" != "$APP_DIR" ]; then
   [ ! -e "$APP_DIR" ] || die "$APP_DIR already exists but this copy isn't there. Remove it, then run this again."
   echo "-- Stopping the dashboard --"
-  sudo systemctl stop dashboard.service 2>/dev/null || true
+  sudo systemctl stop "$SERVICE" 2>/dev/null || true
   echo "-- Moving the app to $APP_DIR --"
   sudo cp -a "$SRC_DIR" "$APP_DIR"
   sudo chown -R "$APP_USER:$APP_USER" "$APP_DIR"
@@ -115,22 +111,22 @@ echo "$DESKTOP_USER" | sudo tee "$ETC_DIR/desktop-user" >/dev/null
 
 # ── 4. System files, scoped to the app account ──────────────
 echo "-- Installing the package helper, sudoers rule, polkit rule and service --"
-sudo install -o root -g root -m 755 "$APP_DIR/system/family-dashboard-apt" /usr/local/sbin/family-dashboard-apt
-render "$APP_DIR/system/dashboard-system-update.sudoers" > "$ROLLBACK/sudoers.new"
+sudo install -o root -g root -m 755 "$APP_DIR/system/glancebook-apt" "$APT_HELPER"
+render "$APP_DIR/system/glancebook.sudoers" > "$ROLLBACK/sudoers.new"
 sudo visudo -c -f "$ROLLBACK/sudoers.new" >/dev/null || rollback
-sudo install -o root -g root -m 440 "$ROLLBACK/sudoers.new" /etc/sudoers.d/dashboard-system-update
-render "$APP_DIR/system/50-family-dashboard.rules" | sudo tee /etc/polkit-1/rules.d/50-family-dashboard.rules >/dev/null
-render "$APP_DIR/system/dashboard.service" | sudo tee /etc/systemd/system/dashboard.service >/dev/null
-sudo chmod 644 /etc/polkit-1/rules.d/50-family-dashboard.rules /etc/systemd/system/dashboard.service
+sudo install -o root -g root -m 440 "$ROLLBACK/sudoers.new" "$SUDOERS_FILE"
+render "$APP_DIR/system/50-glancebook.rules" | sudo tee "$POLKIT_FILE" >/dev/null
+render "$APP_DIR/system/glancebook.service" | sudo tee "$SERVICE_FILE" >/dev/null
+sudo chmod 644 "$POLKIT_FILE" "$SERVICE_FILE"
 sudo systemctl daemon-reload
-sudo systemctl enable dashboard.service >/dev/null 2>&1
+sudo systemctl enable "$SERVICE" >/dev/null 2>&1
 
 # ── 5. Start and check ──────────────────────────────────────
 echo "-- Starting the dashboard --"
-sudo systemctl restart dashboard.service || rollback
+sudo systemctl restart "$SERVICE" || rollback
 for _ in $(seq 1 30); do
   if curl -sf -m 3 http://localhost:3000/api/version >/dev/null; then
-    running_as="$(ps -o user= -p "$(systemctl show -p MainPID --value dashboard.service)" | tr -d ' ')"
+    running_as="$(ps -o user= -p "$(systemctl show -p MainPID --value "$SERVICE")" | tr -d ' ')"
     [ "$running_as" = "$APP_USER" ] || rollback
     echo
     echo "== Done. The dashboard runs as $APP_USER from $APP_DIR. =="

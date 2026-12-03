@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Branded boot screen: from power-on to the dashboard, the screen shows the
-# Family Dashboard logo (system/plymouth/family-dashboard) instead of the
+# GlanceBook logo (system/plymouth/glancebook) instead of the
 # rainbow square, Raspberry logos, scrolling boot text and login messages.
 #
 # Run as the desktop user (it uses sudo), by provision-pi.sh or by hand:
@@ -10,8 +10,8 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC="$REPO_DIR/system/plymouth/family-dashboard"
-DEST=/usr/share/plymouth/themes/family-dashboard
+SRC="$REPO_DIR/system/plymouth/glancebook"
+DEST=/usr/share/plymouth/themes/glancebook
 BOOT=/boot/firmware; [ -d "$BOOT" ] || BOOT=/boot
 CMDLINE="$BOOT/cmdline.txt"
 CONFIG="$BOOT/config.txt"
@@ -25,15 +25,16 @@ fi
 # ── Theme files ─────────────────────────────────────────────────────
 changed=0
 if ! sudo diff -rq "$SRC" "$DEST" >/dev/null 2>&1; then
-  echo "-- Installing the Family Dashboard boot screen --"
+  echo "-- Installing the GlanceBook boot screen --"
   sudo mkdir -p "$DEST"
   sudo cp "$SRC"/* "$DEST"/
   sudo chmod 644 "$DEST"/*
   changed=1
 fi
-if [ "$("$SET_THEME")" != family-dashboard ] || [ "$changed" = 1 ]; then
+if [ "$("$SET_THEME")" != glancebook ] || [ "$changed" = 1 ]; then
   echo "-- Making it the default (rebuilds the initramfs, about a minute) --"
-  sudo "$SET_THEME" -R family-dashboard >/dev/null
+  sudo "$SET_THEME" -R glancebook >/dev/null
+  sudo rm -rf /usr/share/plymouth/themes/family-dashboard   # the theme from before the rename
 fi
 
 # ── Kernel command line: splash on, text off ────────────────────────
@@ -60,7 +61,8 @@ fi
 # ── Keep the splash on screen until the dashboard draws over it ─────
 sudo mkdir -p /etc/systemd/system/plymouth-quit.service.d
 printf '[Service]\nExecStart=\nExecStart=-/usr/bin/plymouth quit --retain-splash\n' |
-  sudo tee /etc/systemd/system/plymouth-quit.service.d/family-dashboard.conf >/dev/null
+  sudo tee /etc/systemd/system/plymouth-quit.service.d/glancebook.conf >/dev/null
+sudo rm -f /etc/systemd/system/plymouth-quit.service.d/family-dashboard.conf   # pre-rename copy
 
 # ── Quiet console autologin (no "login:" / issue text flashing by) ──
 AUTOLOGIN=/etc/systemd/system/getty@tty1.service.d/autologin.conf
@@ -68,7 +70,8 @@ if [ -f "$AUTOLOGIN" ]; then
   user="$(grep -oE -- '--autologin [^ ]+' "$AUTOLOGIN" | awk '{print $2}' | head -1)"
   if [ -n "$user" ]; then
     printf '[Service]\nExecStart=\nExecStart=-/sbin/agetty --autologin %s --skip-login --nonewline --noissue --noclear %%I $TERM\n' "$user" |
-      sudo tee /etc/systemd/system/getty@tty1.service.d/zz-family-dashboard-quiet.conf >/dev/null
+      sudo tee /etc/systemd/system/getty@tty1.service.d/zz-glancebook-quiet.conf >/dev/null
+    sudo rm -f /etc/systemd/system/getty@tty1.service.d/zz-family-dashboard-quiet.conf   # pre-rename copy
   fi
 fi
 touch "$HOME/.hushlogin"   # no "Linux ... / last login" banner

@@ -1,6 +1,6 @@
 {
-  "name": "Family Calendar",
-  "short_name": "Family Calendar",
+  "name": "GlanceBook",
+  "short_name": "GlanceBook",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

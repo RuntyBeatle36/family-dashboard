@@ -1,5 +1,5 @@
 {
-  "name": "family-dashboard",
+  "name": "glancebook",
   "version": "1.0.0",
   "description": "Locally-hosted family wall dashboard for Raspberry Pi",
   "main": "server.js",

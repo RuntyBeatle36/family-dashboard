@@ -11,7 +11,7 @@
 //
 // Wi-Fi and time zone changes go through NetworkManager (nmcli) and
 // systemd-timedated (timedatectl), authorized for this service's user by the
-// polkit rule in system/50-family-dashboard.rules — no sudo involved.
+// polkit rule in system/50-glancebook.rules — no sudo involved.
 
 const { execFile } = require('child_process');
 const { promisify } = require('util');

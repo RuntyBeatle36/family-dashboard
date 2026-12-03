@@ -1,22 +1,27 @@
 #!/bin/sh
-# /usr/local/sbin/family-dashboard-firstboot — runs once, as root, on the
+# /usr/local/sbin/glancebook-firstboot — runs once, as root, on the
 # first boot of a card made from a plug-and-play image (installed and
 # enabled by scripts/prepare-image.sh), then disables itself.
 #
 # Makes each copy its own device:
 #   - fresh SSH host keys (prepare-image.sh deleted the master's)
 #   - a random login password for `user`, so no two units share one. It's
-#     saved to /etc/family-dashboard/device-password (readable by root and
+#     saved to /etc/glancebook/device-password (readable by root and
 #     the app account only), which the dashboard shows on its own screen in
 #     Debug Tools ▸ Device Login.
 set -eu
 
+# Units set up before the rename to GlanceBook keep the old names
+# (see scripts/names.sh, which this can't read once installed)
+if id fdash >/dev/null 2>&1; then SLUG=family-dashboard APP_USER=fdash
+else SLUG=glancebook APP_USER=glancebook; fi
+
 ssh-keygen -A
 
-PWFILE=/etc/family-dashboard/device-password
-APP_GROUP="$(id -gn fdash 2>/dev/null || echo root)"
+PWFILE=/etc/$SLUG/device-password
+APP_GROUP="$(id -gn "$APP_USER" 2>/dev/null || echo root)"
 if [ ! -s "$PWFILE" ]; then
-  install -d -o root -g "$APP_GROUP" -m 750 /etc/family-dashboard
+  install -d -o root -g "$APP_GROUP" -m 750 "/etc/$SLUG"
   # No look-alike characters (0/O, 1/l/I), so it can be read off the screen
   PW="$(tr -dc 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789' </dev/urandom | head -c 16)"
   echo "user:$PW" | chpasswd
@@ -26,4 +31,4 @@ if [ ! -s "$PWFILE" ]; then
   chmod 640 "$PWFILE"
 fi
 
-systemctl disable family-dashboard-firstboot.service
+systemctl disable "$SLUG-firstboot.service"

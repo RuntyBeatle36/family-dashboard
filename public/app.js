@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════
-   Family Dashboard — app.js
+   GlanceBook — app.js
    ═══════════════════════════════════════════════════════════ */
 
 /* ── Kiosk flag ───────────────────────────────────────────── */
@@ -72,7 +72,7 @@ function setActiveLocation(loc) {
 // app originally shipped with.
 async function resolveNwsStation(lat, lon) {
   const pr = await fetch(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`, {
-    headers: { 'User-Agent': 'FamilyDashboard/1.0' }, signal: AbortSignal.timeout(8000),
+    headers: { 'User-Agent': 'GlanceBook/1.0' }, signal: AbortSignal.timeout(8000),
   });
   if (!pr.ok) throw new Error('Location not recognized by the National Weather Service');
   const pd  = await pr.json();
@@ -80,7 +80,7 @@ async function resolveNwsStation(lat, lon) {
   const label = rel?.city && rel?.state ? `${rel.city}, ${rel.state}` : null;
 
   const sr = await fetch(pd.properties.observationStations, {
-    headers: { 'User-Agent': 'FamilyDashboard/1.0' }, signal: AbortSignal.timeout(8000),
+    headers: { 'User-Agent': 'GlanceBook/1.0' }, signal: AbortSignal.timeout(8000),
   });
   if (!sr.ok) throw new Error('Could not find a nearby weather station');
   const sd = await sr.json();
@@ -2394,7 +2394,7 @@ async function fetchAlerts() {
   try {
     const r = await fetch(
       `https://api.weather.gov/alerts/active?point=${loc.lat},${loc.lon}`,
-      { headers: { 'User-Agent': 'FamilyDashboard/1.0' }, signal: AbortSignal.timeout(8000) }
+      { headers: { 'User-Agent': 'GlanceBook/1.0' }, signal: AbortSignal.timeout(8000) }
     );
     if (!r.ok) return;
     renderAlerts((await r.json()).features || []);
@@ -2541,7 +2541,7 @@ async function fetchWeather() {
   const [nwsResult, omResult] = await Promise.allSettled([
     loc.stationId
       ? fetch(`https://api.weather.gov/stations/${loc.stationId}/observations/latest`, {
-          headers: { 'User-Agent': 'FamilyDashboard/1.0' },
+          headers: { 'User-Agent': 'GlanceBook/1.0' },
           signal: AbortSignal.timeout(10000),
         }).then(r => r.ok ? r.json() : Promise.reject(new Error('NWS ' + r.status)))
       : Promise.reject(new Error('No weather station resolved for this location')),
@@ -3606,6 +3606,7 @@ async function refreshFamilyStatus() {
   const openBtn = document.getElementById('remote-open-btn');
   try {
     const s = await api('GET', '/api/remote/status');
+    if (s.hostname) tsHostname = s.hostname;
     const screen = remoteScreen(s);
     const [cls, label, action] =
       screen === 'live'      ? ['on', 'On', 'Share & Manage'] :
@@ -3713,11 +3714,15 @@ const waitingNote = '<p class="settings-desc remote-center remote-waiting">This 
 const btn = (action, label, cls = 'btn-ghost') =>
   `<button class="btn ${cls} btn-sm" data-action="${action}" ${remoteUi.busy ? 'disabled' : ''}>${remoteUi.busy === action ? 'One moment…' : label}</button>`;
 
+// This unit's Tailscale name, from /api/remote/status (older units are
+// 'family-dashboard'; new ones 'glancebook')
+let tsHostname = 'glancebook';
+
 function expiryInstructions() {
   return `${qrSvg(TS_MACHINES_URL, 'qr-small')}
     <ol class="remote-steps">
       <li>Scan this with your phone's camera (sign in again if asked).</li>
-      <li>Find <strong>family-dashboard</strong> in the list and tap the <strong>⋯</strong> next to it.</li>
+      <li>Find <strong>${escHtml(tsHostname)}</strong> in the list and tap the <strong>⋯</strong> next to it.</li>
       <li>Tap <strong>Disable key expiry</strong>.</li>
     </ol>`;
 }
@@ -3752,7 +3757,7 @@ function renderRemote() {
     case 'connect': {
       const reconnect = remoteScreen(s) === 'reconnect';
       html = (reconnect
-        ? `<div class="remote-warn">${ICON.alert} <strong>Phone Link is paused.</strong> This dashboard needs to sign in to Tailscale again. Family members can't open the calendar until you do.</div>
+        ? `<div class="remote-warn">${ICON.alert} <strong>Phone Link is paused.</strong> This dashboard needs to sign in to Tailscale again. People can't open the calendar until you do.</div>
            <h4 class="remote-title">Sign this dashboard back in</h4>`
         : `${stepHead(1, 'Connect this dashboard')}
            <p class="settings-desc">This uses a free service called <strong>Tailscale</strong> to reach the
@@ -3767,7 +3772,7 @@ function renderRemote() {
     case 'link':
       html = `${stepHead(2, 'Turn on Phone Link')}
         <p class="settings-desc">This makes a private link to <strong>just the calendar</strong>. Nothing
-        else on this dashboard can be reached from it, and it only works with your family code.</p>`
+        else on this dashboard can be reached from it, and it only works with your Phone Link code.</p>`
         + (remoteUi.approveUrl
           ? `<p class="settings-desc"><strong>One more OK:</strong> Tailscale asks you once to allow a link
              that works for people outside your account.</p>
@@ -3778,7 +3783,7 @@ function renderRemote() {
     case 'live': {
       const link = `${ts.publicUrl}#code=${s.code}`;
       html = `<div class="remote-ok">${ICON.check} <strong>Phone Link is on.</strong></div>
-        <p class="settings-desc">Family members scan this with their phone's camera. It opens the calendar
+        <p class="settings-desc">Scan this with a phone's camera. It opens the calendar
         already signed in. No app or account needed.</p>
         ${qrSvg(link, 'qr-large')}
         <div class="remote-actions remote-center-row">
@@ -3787,7 +3792,7 @@ function renderRemote() {
           ${btn('homescreen', 'Add to a home screen: how')}
         </div>
         <p class="settings-desc remote-center">Or go to <strong>${escHtml(ts.publicUrl.replace(/^https:\/\//, '').replace(/\/$/, ''))}</strong>
-        and enter the family code:</p>
+        and enter the Phone Link code:</p>
         <div class="remote-code">${escHtml(s.code)}</div>
         ${ts.keyExpiry ? `<details class="remote-details remote-optional">
           <summary><span class="remote-tag">Optional</span> Never sign in again (about 1 minute)</summary>
@@ -3809,8 +3814,8 @@ function renderRemote() {
         <details class="remote-details">
           <summary>For the technical person</summary>
           <p class="settings-desc">Tailscale address: <code>${escHtml(ts.ip || '')}</code><br>
-          SSH from your own Tailscale devices: <code>ssh ${escHtml(s.appUser || 'user')}@family-dashboard</code><br>
-          Full dashboard: <code>http://family-dashboard:3000</code><br>
+          SSH from your own Tailscale devices: <code>ssh ${escHtml(s.appUser || 'user')}@${escHtml(tsHostname)}</code><br>
+          Full dashboard: <code>http://${escHtml(tsHostname)}:3000</code><br>
           The public link serves only the calendar (remote.js, port 3001).</p>
         </details>`;
       break;
@@ -3829,6 +3834,7 @@ function renderRemote() {
 async function refreshRemote() {
   try {
     remoteStatus = await api('GET', '/api/remote/status');
+    if (remoteStatus.hostname) tsHostname = remoteStatus.hostname;
     // A step's link is only needed until that step is done
     if (remoteStatus.tailscale?.state === 'Running') remoteUi.loginUrl = null;
     if (remoteStatus.tailscale?.funnelOn) remoteUi.approveUrl = null;
@@ -3899,13 +3905,13 @@ remoteBody.addEventListener('click', async e => {
       return document.getElementById('homescreen-guide-btn').click();
 
     case 'share':
-      return navigator.share({ title: 'Family Calendar', url: `${s.tailscale.publicUrl}#code=${s.code}` }).catch(() => {});
+      return navigator.share({ title: 'GlanceBook', url: `${s.tailscale.publicUrl}#code=${s.code}` }).catch(() => {});
 
     case 'reset':
       if (!confirmTap(el, 'Tap again to confirm')) return;
       return remoteAction('reset', async () => {
         await api('POST', '/api/remote/code');
-        showToast('New code made. Share the new link with your family.', 'success');
+        showToast('New code made. Share the new link with everyone who uses it.', 'success');
       });
 
     case 'off':
@@ -3958,7 +3964,7 @@ function hsFrame(inner) {
 }
 const hsRing = (x, y, w, h, r = 8) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" class="hs-hl"/>`;
 const hsText = (x, y, t, cls = '') => `<text x="${x}" y="${y}" class="hs-t ${cls}">${t}</text>`;
-// The Family Calendar app icon, top-left corner at x,y
+// The GlanceBook phone app icon, top-left corner at x,y
 const hsAppIcon = (x, y, s = 22) => `<g transform="translate(${x},${y}) scale(${s / 22})">
   <rect width="22" height="22" rx="5" class="hs-appicon"/>
   <rect x="5" y="6" width="12" height="11" rx="1.5" fill="none" stroke="#fff" stroke-width="1.6"/>
@@ -3967,7 +3973,7 @@ const hsAppIcon = (x, y, s = 22) => `<g transform="translate(${x},${y}) scale(${
 // The calendar page itself, between y0 and y1
 function hsPage(y0, y1) {
   const colors = ['#2f7cf6', '#2fb35a', '#a64fd8', '#f08a00', '#e5483e'];
-  let out = hsText(16, y0 + 12, 'Family Calendar', 'hs-bold');
+  let out = hsText(16, y0 + 12, 'GlanceBook', 'hs-bold');
   for (let i = 0; ; i++) {
     const y = y0 + 22 + i * 28;
     if (y + 22 > y1) break;
@@ -3987,7 +3993,7 @@ function hsHome() {
     out += `<rect x="${17 + col * 31}" y="${30 + row * 38}" width="22" height="22" rx="5" fill="${c}" opacity="0.85"/>`;
   });
   // Ours, in the next free spot
-  out += hsAppIcon(17 + 3 * 31, 30 + 2 * 38) + hsText(17 + 3 * 31 + 11, 30 + 2 * 38 + 31, 'Family Cal…', 'hs-white hs-mid');
+  out += hsAppIcon(17 + 3 * 31, 30 + 2 * 38) + hsText(17 + 3 * 31 + 11, 30 + 2 * 38 + 31, 'GlanceBook', 'hs-white hs-mid');
   out += hsRing(17 + 3 * 31 - 5, 30 + 2 * 38 - 5, 32, 42, 9);
   return out;
 }
@@ -3997,7 +4003,7 @@ const HS_STEPS = {
     [() => hsPage(20, 220)
         + '<rect x="6" y="226" width="138" height="48" class="hs-bar"/>'
         + '<rect x="20" y="231" width="110" height="14" rx="7" class="hs-pill"/>'
-        + hsText(75, 241, 'family-dashboard…', 'hs-mid hs-small')
+        + hsText(75, 241, `${tsHostname}…`, 'hs-mid hs-small')
         + '<path d="M22 256l-4 4 4 4M44 256l4 4-4 4" class="hs-ico"/>'
         + '<path d="M70 259v7h10v-7M75 252v10M71.5 255.5 75 252l3.5 3.5" class="hs-ico"/>'
         + '<path d="M98 254h8v10h-8zM118 256h8v8h-8z" class="hs-ico"/>'
@@ -4016,16 +4022,16 @@ const HS_STEPS = {
         + hsText(16, 30, 'Cancel', 'hs-blue hs-small') + hsText(75, 30, 'Add to Home', 'hs-bold hs-mid hs-small')
         + hsText(122, 30, 'Add', 'hs-blue hs-bold hs-small') + hsRing(113, 19, 26, 16, 6)
         + '<rect x="14" y="46" width="122" height="44" rx="8" class="hs-card"/>'
-        + hsAppIcon(22, 57) + hsText(52, 66, 'Family Calendar', 'hs-small hs-bold')
+        + hsAppIcon(22, 57) + hsText(52, 66, 'GlanceBook', 'hs-small hs-bold')
         + '<rect x="52" y="73" width="70" height="3" rx="1.5" class="hs-line2"/>'
         + '<rect x="6" y="170" width="138" height="104" class="hs-keys"/>',
      'Tap <strong>Add</strong> in the top corner.'],
-    [hsHome, '<strong>Family Calendar</strong> is on the home screen. Tap it to open, just like an app.'],
+    [hsHome, '<strong>GlanceBook</strong> is on the home screen. Tap it to open, just like an app.'],
   ],
   android: [
     [() => '<rect x="6" y="6" width="138" height="36" class="hs-bar"/>'
         + '<rect x="14" y="16" width="102" height="16" rx="8" class="hs-pill"/>'
-        + hsText(65, 27, 'family-dashboard…', 'hs-mid hs-small')
+        + hsText(65, 27, `${tsHostname}…`, 'hs-mid hs-small')
         + '<circle cx="130" cy="18" r="1.6" class="hs-dot"/><circle cx="130" cy="24" r="1.6" class="hs-dot"/><circle cx="130" cy="30" r="1.6" class="hs-dot"/>'
         + hsRing(122, 12, 16, 24, 6) + hsPage(48, 268),
      'Open Phone Link in <strong>Chrome</strong>. Tap the <strong>⋮</strong> menu at the top right.'],
@@ -4038,11 +4044,11 @@ const HS_STEPS = {
     [() => hsPage(48, 268) + '<rect x="6" y="6" width="138" height="268" class="hs-dim"/>'
         + '<rect x="18" y="90" width="114" height="92" rx="12" class="hs-sheet"/>'
         + hsText(28, 110, 'Install app', 'hs-bold')
-        + hsAppIcon(28, 120) + hsText(56, 134, 'Family Calendar', 'hs-small')
+        + hsAppIcon(28, 120) + hsText(56, 134, 'GlanceBook', 'hs-small')
         + hsText(70, 166, 'Cancel', 'hs-blue hs-small') + hsText(102, 166, 'Install', 'hs-blue hs-bold hs-small')
         + hsRing(96, 155, 34, 16, 6),
      'Tap <strong>Install</strong> (or <strong>Add</strong>).'],
-    [hsHome, '<strong>Family Calendar</strong> is on the home screen. Tap it to open, just like an app.'],
+    [hsHome, '<strong>GlanceBook</strong> is on the home screen. Tap it to open, just like an app.'],
   ],
 };
 
@@ -4052,10 +4058,11 @@ async function renderHomescreenGuide() {
   let extra = '';
   try {
     const s = await api('GET', '/api/remote/status');
+    if (s.hostname) tsHostname = s.hostname;
     if (remoteScreen(s) === 'live') {
       extra = `<div class="hs-qr">${qrSvg(`${s.tailscale.publicUrl}#code=${s.code}`)}
         <p class="settings-desc">Scan this with the phone's camera to open Phone Link, then follow the steps above.
-        If the home-screen icon ever asks for the family code, it's <strong>${escHtml(s.code)}</strong>.</p></div>`;
+        If the home-screen icon ever asks for the Phone Link code, it's <strong>${escHtml(s.code)}</strong>.</p></div>`;
     } else {
       extra = '<p class="hs-note">Phone Link isn\'t on yet. Turn it on first, then open it on the phone.</p>';
     }
@@ -4095,6 +4102,7 @@ async function checkRemoteHealth() {
   const badge = document.getElementById('remote-badge');
   try {
     const s  = await api('GET', '/api/remote/status');
+    if (s.hostname) tsHostname = s.hostname;
     const ts = s.tailscale || {};
     const paused  = !!s.code && ts.running && ts.state !== 'Running';
     const expires = ts.keyExpiry ? new Date(ts.keyExpiry) : null;
@@ -4423,7 +4431,7 @@ function renderSetup() {
       html = setupCenter({
         art: ICON.calendar,
         title: 'Hi there',
-        text: `<p class="oobe-sub">Let's get your Family Dashboard ready. It takes about 5 minutes:
+        text: `<p class="oobe-sub">Let's get your GlanceBook ready. It takes about 5 minutes:
           connect to Wi-Fi, tell it where you are, and let it tune itself for this screen.</p>`,
         actions: '<button class="btn btn-accent oobe-btn oobe-btn-lg" data-setup="next">Get started</button>',
       });
@@ -4495,7 +4503,7 @@ function renderSetup() {
         title: 'You\'re all set',
         text: `<p class="oobe-sub">Add events with <strong>+ Add Event</strong>. Everything else is in
           <strong>Settings</strong> (the gear button, top right).</p>
-          <p class="oobe-sub">Want family to see and add events from their phones when they're away from
+          <p class="oobe-sub">Want others to see and add events from their phones when they're away from
           home? Set up <strong>Phone Link</strong> now, or anytime later in Settings.</p>`,
         actions: `<button class="btn btn-ghost oobe-btn" data-setup="finish-remote">${ICON.phone} Set up Phone Link</button>
           <button class="btn btn-accent oobe-btn oobe-btn-lg" data-setup="finish">Start using the dashboard</button>`,

@@ -1,8 +1,0 @@
-[Plymouth Theme]
-Name=family-dashboard
-Description=Family Dashboard boot screen
-ModuleName=script
-
-[script]
-ImageDir=/usr/share/plymouth/themes/family-dashboard
-ScriptFile=/usr/share/plymouth/themes/family-dashboard/family-dashboard.script

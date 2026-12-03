@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════
-   Family Calendar (remote) — the calendar only, for family members away
+   GlanceBook (remote) — the calendar only, for people away
    from home. Talks to the same /api/calendar handlers as the dashboard,
-   via remote.js (which requires the shared family code).
+   via remote.js (which requires the shared Phone Link code).
    ═══════════════════════════════════════════════════════════ */
 
 const COLORS = [
@@ -91,7 +91,7 @@ function toast(msg, isError = false) {
 }
 
 function handleError(err) {
-  if (err instanceof AuthError) return showLogin('You were signed out. Enter the family code again.');
+  if (err instanceof AuthError) return showLogin('You were signed out. Enter the Phone Link code again.');
   toast(err.message, true);
 }
 
@@ -155,7 +155,7 @@ $('login-form').addEventListener('submit', e => {
 $('logout-btn').addEventListener('click', async () => {
   // Empty JSON body: remote.js only accepts JSON for POSTs (CSRF guard)
   try { await api('POST', '/api/logout', {}); } catch { /* signing out anyway */ }
-  showLogin('Signed out. Enter the family code to sign back in.');
+  showLogin('Signed out. Enter the Phone Link code to sign back in.');
 });
 
 /* ── Agenda ───────────────────────────────────────────────── */
@@ -538,7 +538,7 @@ function openInstallSheet() {
   ];
   $('install-steps').innerHTML = steps.map(s => `<li>${s}</li>`).join('');
   $('install-note').textContent = isIOS
-    ? 'It opens already signed in. If it ever asks, enter the family code.'
+    ? 'It opens already signed in. If it ever asks, enter the Phone Link code.'
     : '';
   $('install-go').hidden = !installPrompt;
   $('install-sheet').hidden = false;
@@ -597,7 +597,7 @@ $('install-go').addEventListener('click', async () => {
     try {
       await api('POST', '/api/pass/redeem', { pass });
       return showCalendar();
-    } catch { /* expired or used: fall through to the family code */ }
+    } catch { /* expired or used: fall through to the Phone Link code */ }
   }
   if (s.authed) return showCalendar();
   showLogin();

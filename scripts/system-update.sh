@@ -5,13 +5,14 @@
 # changed, same as npm install already being run on every update
 # regardless of whether package.json changed.
 #
-# Needs the sudoers rule in /etc/sudoers.d/dashboard-system-update, which
-# allows only /usr/local/sbin/family-dashboard-apt (install packages by
-# name). See system/dashboard-system-update.sudoers.
+# Needs the app's sudoers rule, which allows only the package helper
+# (install packages by name). See system/glancebook.sudoers; the names on
+# this unit come from scripts/names.sh.
 set -uo pipefail  # not -e: one failed step (e.g. a flaky apt mirror)
                   # shouldn't abort the whole script and skip the rest
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$REPO_DIR/scripts/names.sh"
 
 # ── System packages ──────────────────────────────────────────
 PACKAGES_FILE="$REPO_DIR/system/packages.txt"
@@ -19,8 +20,8 @@ if [ -f "$PACKAGES_FILE" ]; then
   PACKAGES=$(grep -vE '^\s*(#|$)' "$PACKAGES_FILE" || true)
   if [ -n "$PACKAGES" ]; then
     echo "system-update: installing packages: $PACKAGES"
-    if [ -x /usr/local/sbin/family-dashboard-apt ]; then
-      sudo -n /usr/local/sbin/family-dashboard-apt $PACKAGES || echo "system-update: package install failed, continuing"
+    if [ -x "$APT_HELPER" ]; then
+      sudo -n "$APT_HELPER" $PACKAGES || echo "system-update: package install failed, continuing"
     else
       # Pi provisioned before the helper existed (older, broader sudoers rule)
       sudo -n /usr/bin/apt-get install -y $PACKAGES || echo "system-update: apt-get install failed, continuing"
@@ -32,10 +33,11 @@ fi
 # Not installed from here: the app folder is writable by the app, so a sudo
 # rule letting it copy the file into /etc/systemd/system would let it define
 # a root service. Just flag the change (comparing the filled-in template).
-if [ -f "$REPO_DIR/system/dashboard.service" ] && [ -f /etc/systemd/system/dashboard.service ] && \
-   [ "$(systemctl show -p User --value dashboard.service 2>/dev/null)" = fdash ] && \
-   [ "$(sed -e 's#@APP_USER@#fdash#g' -e "s#@APP_DIR@#$REPO_DIR#g" "$REPO_DIR/system/dashboard.service")" != "$(cat /etc/systemd/system/dashboard.service)" ]; then
-  echo "system-update: dashboard.service changed — run scripts/setup-app-account.sh once to apply it"
+# Comment lines are left out of the comparison (they name the file).
+if [ -f "$REPO_DIR/system/glancebook.service" ] && [ -f "$SERVICE_FILE" ] && \
+   [ "$(systemctl show -p User --value "$SERVICE" 2>/dev/null)" = "$APP_USER" ] && \
+   [ "$(sed -e "s#@APP_USER@#$APP_USER#g" -e "s#@APP_DIR@#$REPO_DIR#g" "$REPO_DIR/system/glancebook.service" | grep -v '^#')" != "$(grep -v '^#' "$SERVICE_FILE")" ]; then
+  echo "system-update: $SERVICE changed — run scripts/setup-app-account.sh once to apply it"
 fi
 
 # ── Kiosk autostart (in the desktop login's home) ────────────
@@ -43,8 +45,8 @@ fi
 # can't write into the desktop login's home; then these are skipped with a
 # note, and re-running provision-pi.sh as the desktop user applies them.
 DESKTOP_HOME="$HOME"
-if [ -f /etc/family-dashboard/desktop-user ]; then
-  DESKTOP_HOME="$(getent passwd "$(cat /etc/family-dashboard/desktop-user)" | cut -d: -f6)"
+if [ -f "$ETC_DIR/desktop-user" ]; then
+  DESKTOP_HOME="$(getent passwd "$(cat "$ETC_DIR/desktop-user")" | cut -d: -f6)"
 fi
 can_write() { [ -w "$1" ] || { [ ! -e "$1" ] && [ -w "$(dirname "$1")" ]; }; }
 
