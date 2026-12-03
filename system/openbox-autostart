@@ -32,6 +32,18 @@ xset -dpms
 # Hide cursor when idle
 unclutter -idle 0.5 -root &
 
+# Dark screen (not black/white flashes) between the boot screen and Chromium
+xsetroot -solid '#070b16'
+
+# Start on the local loading screen (same look as the boot screen), which
+# opens the dashboard once the server answers; Chromium's own window would
+# otherwise sit white while it starts. Straight to the dashboard if the
+# file isn't readable.
+START=http://localhost:3000
+for d in /opt/family-dashboard "$HOME/family-dashboard"; do
+  if [ -r "$d/system/kiosk-loading.html" ]; then START="file://$d/system/kiosk-loading.html"; break; fi
+done
+
 # Launch Chromium in kiosk mode
-chromium --noerrdialogs --disable-infobars --kiosk --disable-dev-shm-usage --disable-gpu-sandbox --enable-gpu-rasterization --enable-zero-copy --disable-software-rasterizer --autoplay-policy=no-user-gesture-required http://localhost:3000 &
+chromium --noerrdialogs --disable-infobars --kiosk --disable-dev-shm-usage --disable-gpu-sandbox --enable-gpu-rasterization --enable-zero-copy --disable-software-rasterizer --autoplay-policy=no-user-gesture-required "$START" &
 amixer cset numid=3 2 &

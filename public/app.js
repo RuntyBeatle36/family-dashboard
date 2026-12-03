@@ -6101,6 +6101,14 @@ document.querySelectorAll('.cal-view-btn').forEach(b =>
 loadCalendar();
 updateLockUI(); // shows the Lock Screen immediately on load if it's enabled
 
+// Everything's drawn: fade out the loading cover (public/index.html)
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  const cover = document.getElementById('boot-cover');
+  if (!cover) return;
+  cover.classList.add('gone');
+  setTimeout(() => cover.remove(), 600);
+}));
+
 // Chromium's autoplay policy can block audio before any user gesture, so
 // this tries immediately and — only if that was actually blocked — falls
 // back to the very first tap/click anywhere on the page.

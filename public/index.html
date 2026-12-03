@@ -9,10 +9,36 @@
   <meta name="apple-mobile-web-app-title" content="Family Dashboard" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" href="/icons/icon-192.svg" />
+  <!-- Loading cover: painted before anything else, so the kiosk shows the
+       boot screen's logo and dots (not a white page) until the app has
+       drawn the dashboard (app.js removes it). Inline so it needs nothing
+       else to load first. -->
+  <style>
+    html { background: #070b16; }
+    #boot-cover {
+      position: fixed; inset: 0; z-index: 2147483647;
+      background: linear-gradient(#070b16, #0d1830);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      --f: clamp(0.6, calc(100vh / 820px), 1.2);
+      transition: opacity .45s ease;
+    }
+    #boot-cover.gone { opacity: 0; pointer-events: none; }
+    #boot-cover img { height: calc(337px * var(--f)); margin-top: calc(-16px * var(--f)); }
+    #boot-cover .dots { display: flex; gap: calc(14px * var(--f)); margin-top: calc(28px * var(--f)); }
+    #boot-cover .dots i {
+      width: calc(16px * var(--f)); height: calc(16px * var(--f)); border-radius: 50%;
+      background: #8fcaff; opacity: .25; animation: boot-pulse 1.26s ease-in-out infinite;
+    }
+    #boot-cover .dots i:nth-child(2) { animation-delay: .18s; }
+    #boot-cover .dots i:nth-child(3) { animation-delay: .36s; }
+    @keyframes boot-pulse { 50% { opacity: 1; } }
+  </style>
   <link rel="stylesheet" href="/style.css" />
   <title>Family Dashboard</title>
 </head>
 <body>
+<div id="boot-cover" aria-hidden="true"><img src="/boot-logo.png" alt=""><div class="dots"><i></i><i></i><i></i></div></div>
+<script>setTimeout(() => document.getElementById('boot-cover')?.classList.add('gone'), 30000); /* never stuck if app.js fails */</script>
 
 <!-- ── Weather animation layers (behind everything) ────────── -->
 <canvas id="wx-canvas"></canvas>

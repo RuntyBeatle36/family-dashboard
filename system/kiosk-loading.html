@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<!-- Kiosk loading screen: Chromium opens this local file first (see
+     system/openbox-autostart), so the screen carries on from the boot
+     screen (system/plymouth/family-dashboard, same colours, logo and dots)
+     instead of sitting white while the dashboard loads. It switches to the
+     dashboard as soon as the server answers. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="color-scheme" content="dark">
+<title>Family Dashboard</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; cursor: none; }
+  body {
+    background: linear-gradient(#070b16, #0d1830);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    --f: clamp(0.6, calc(100vh / 820px), 1.2); /* same sizing as the boot screen */
+  }
+  img { height: calc(337px * var(--f)); margin-top: calc(-16px * var(--f)); }
+  .dots { display: flex; gap: calc(14px * var(--f)); margin-top: calc(28px * var(--f)); }
+  .dots i {
+    width: calc(16px * var(--f)); height: calc(16px * var(--f)); border-radius: 50%;
+    background: #8fcaff; opacity: .25; animation: pulse 1.26s ease-in-out infinite;
+  }
+  .dots i:nth-child(2) { animation-delay: .18s; }
+  .dots i:nth-child(3) { animation-delay: .36s; }
+  @keyframes pulse { 50% { opacity: 1; } }
+  p {
+    position: fixed; bottom: 6vh; margin: 0; color: #8f9bbd;
+    font: calc(17px * var(--f)) system-ui, sans-serif; opacity: 0; transition: opacity .6s;
+  }
+  p.show { opacity: 1; }
+</style>
+</head>
+<body>
+<img src="plymouth/family-dashboard/logo.png" alt="">
+<div class="dots"><i></i><i></i><i></i></div>
+<p id="note">Starting up, this can take a minute…</p>
+<script>
+  const DASHBOARD = 'http://localhost:3000/';
+  const started = Date.now();
+  let gone = false;
+  function go() { if (!gone) { gone = true; location.replace(DASHBOARD); } }
+  // Ask the server for a tiny file; when it answers, the dashboard is ready
+  function check() {
+    const img = new Image();
+    img.onload = go;
+    img.onerror = () => {
+      if (Date.now() - started > 15000) document.getElementById('note').classList.add('show');
+      // After two minutes, open it anyway (shows the browser's own error,
+      // which at least says what's wrong)
+      if (Date.now() - started > 120000) go(); else setTimeout(check, 700);
+    };
+    img.src = DASHBOARD + 'icons/icon-192.svg?t=' + Date.now();
+  }
+  // Let this screen paint first
+  requestAnimationFrame(() => requestAnimationFrame(check));
+</script>
+</body>
+</html>

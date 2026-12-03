@@ -130,6 +130,10 @@ for (const stmt of [
 }
 
 app.use(express.json());
+// The boot screen's logo, also shown by the page's own loading cover
+// (public/index.html) so the boot screen and the page look the same
+app.get('/boot-logo.png', (req, res) =>
+  res.sendFile(path.join(__dirname, 'system/plymouth/family-dashboard/logo.png')));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ── Prepared statements ──────────────────────────────────────────
